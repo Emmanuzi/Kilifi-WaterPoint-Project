@@ -1,226 +1,355 @@
 # Kilifi WaterPoint
 
-Water point mapping and fault reporting for Kilifi County, Kenya.
+A mobile-first web application for mapping water points and managing fault reports in the Misufini pilot locality in Kibarani Ward, Kilifi North Constituency, Kilifi County, Kenya.
 
-**Status:** design phase. The architecture and database design are being finalised and no application code has been written yet. This README describes the system as designed, and sections marked *planned* will be updated as the code lands.
+**Project status:** Prototype in development  
+**Scope authority:** [`PRD.md`](PRD.md)
 
-## Overview
+> The PRD is the authoritative source for product scope and business rules. This README explains the project, architecture, setup and development workflow. If the two documents conflict, raise the discrepancy and update the relevant document rather than making an undocumented assumption.
 
-When a borehole or tap in Kilifi County breaks down, residents have no shared way to report it, check whether another water point is working before they walk to it, or hear about a planned shortage in advance. Kilifi WaterPoint is a web application that addresses this:
+## 1. Overview
 
-- Residents browse a map of water points, report faults, and follow the progress of their reports.
-- Administrators verify reports, assign them to technicians, and track them to closure.
-- Technicians see their assigned jobs and update repair progress from a phone.
-- Residents without a smartphone can use SMS and USSD through Africa's Talking.
+Residents need a way to find water points, report faults and follow repair progress. Staff need a shared workflow for reviewing reports, assigning technicians and recording repairs.
 
-The system complements existing water service providers. It does not replace them.
+Kilifi WaterPoint supports three user groups:
 
-## Features
+- **Residents:** browse the public map, find nearby water points, report faults and track reports without an account.
+- **Administrators:** manage water points, verify or reject reports, assign technicians, close resolved reports and publish shortage advisories.
+- **Technicians:** view their assigned jobs, start work and record repair notes.
 
-### Residents
-- Interactive map of registered water points, with status shown per point.
-- Proximity search for the nearest water points, using MySQL spatial functions.
-- Fault reports with a category, a description and an optional photo.
-- A report reference and status tracking from submission to closure.
-- Browsing needs no account. Reports are linked to the reporter's phone number so updates can be sent by SMS.
+The application complements existing water service providers; it does not replace them.
 
-### Administrators
-- Manage water points, users and roles.
-- Review and verify incoming reports, and handle duplicates.
-- Assign reports to technicians and monitor progress.
-- Send shortage advisories to residents in an affected area.
+## 2. MVP scope
 
-### Technicians
-- View assigned jobs with the description, photo and water point location.
-- Update status, record repair notes and mark jobs resolved.
+The core demonstration is:
 
-### Messaging (planned)
-- SMS notifications for report updates and shortage advisories.
-- SMS and USSD fault reporting for feature phones. Final scope depends on API access and available time.
+`Find water point → Submit report → Verify → Assign → Start work → Resolve → Close → Track status`
 
-## Report lifecycle
+The pilot covers Misufini, within Kibarani Ward, Kilifi North Constituency, Kilifi County. The `Ward` record represents Kibarani; Misufini is the locality within it.
 
-```mermaid
-flowchart LR
-    A[Reported] --> B[Verified] --> C[Assigned] --> D[In Progress] --> E[Resolved] --> F[Closed]
-```
+The MVP also includes:
 
-A report is verified by an administrator before it is assigned. A way for technicians to return a job they cannot complete is under consideration.
+- A public Leaflet map.
+- Nearby water point search using MySQL spatial functions.
+- Public report tracking using a reference and phone number.
+- Kibarani Ward shortage advisories, with messages able to identify Misufini specifically.
+- Sample data and a repeatable local setup.
 
-## Architecture
+Outbound SMS through the Africa's Talking sandbox is optional and must not delay the core workflow.
+
+### Out of scope
+
+Inbound SMS, USSD, resident accounts, duplicate detection, offline mode, real-time push updates, county-wide coverage, analytics, background job queues and production deployment are not part of this prototype.
+
+## 3. Technology stack
+
+| Area                    | Technology                                         |
+| ----------------------- | -------------------------------------------------- |
+| Backend                 | Django and Django REST Framework                   |
+| Database                | MySQL 8.0+                                         |
+| Frontend                | Django Templates, HTML, CSS and vanilla JavaScript |
+| Mapping                 | Leaflet.js with OpenStreetMap tiles                |
+| Nearby search           | MySQL `ST_Distance_Sphere`                         |
+| Optional messaging      | Africa's Talking sandbox                           |
+| Version control         | Git and GitHub                                     |
+| AI-assisted development | OpenCode; all changes reviewed by a teammate       |
+
+React, Node.js and Celery are not part of the approved MVP stack.
+
+## 4. Architecture
+
+The application is a single Django project.
 
 ```mermaid
 flowchart TB
-    Browser["Browser<br/>Django Templates, JavaScript, Leaflet.js"]
-    Phone["Feature phone<br/>SMS and USSD"]
-    OSM["OpenStreetMap<br/>map tile service"]
-    AT["Africa's Talking API"]
-    App["Django application<br/>Django REST Framework"]
-    DB[("MySQL<br/>spatial functions")]
+    Resident["Resident browser"]
+    Staff["Administrator / technician browser"]
+    Map["Leaflet map"]
+    App["Django application"]
+    API["Django REST Framework endpoints"]
+    Templates["Django templates"]
+    Services["Application service functions"]
+    DB[("MySQL 8")]
+    OSM["OpenStreetMap tile service"]
+    AT["Africa's Talking sandbox (optional)"]
 
-    Browser -->|HTTPS| App
-    Browser -->|map tiles| OSM
-    Phone --> AT
-    AT -->|callbacks| App
-    App -->|send SMS| AT
-    App --> DB
+    Resident --> Templates
+    Staff --> Templates
+    Resident --> Map
+    Map --> API
+    Map --> OSM
+    Templates --> API
+    API --> Services
+    Templates --> Services
+    Services --> DB
+    Services -. optional outbound SMS .-> AT
 ```
 
-The application is a single Django project. Pages are rendered with Django Templates, and Django REST Framework serves the JSON endpoints used by the map and report forms. Leaflet.js runs in the browser and loads its map tiles directly from OpenStreetMap. All SMS and USSD traffic goes through Africa's Talking, which calls a webhook in the Django application for incoming messages.
+- Django Templates render the public and staff pages.
+- Django REST Framework provides JSON endpoints used by the map and interactive forms.
+- Leaflet renders water point markers and loads map tiles from OpenStreetMap.
+- MySQL stores application data and supports proximity calculations.
+- Business rules such as report transitions and water point status reconciliation belong in service functions, not directly in views.
+- The optional SMS integration sends outbound messages only. Inbound SMS and USSD are excluded from the MVP.
 
-The full set of diagrams is kept in [`docs/diagrams/`](docs/diagrams/). The architecture diagram is a draw.io file with two pages, the system overview and the Django internals.
+## 5. Report lifecycle
 
-## Technology stack
+```mermaid
+flowchart LR
+    A["Reported"] --> B["Verified"]
+    A --> R["Rejected"]
+    B --> C["Assigned"]
+    C --> D["In Progress"]
+    D --> E["Resolved"]
+    E --> F["Closed"]
+```
 
-| Area | Technology |
-|---|---|
-| Backend | Django, Django REST Framework |
-| Database | MySQL 8.0+ with built-in spatial functions |
-| Frontend | Django Templates, HTML, CSS, JavaScript |
-| Mapping | Leaflet.js with OpenStreetMap tiles |
-| SMS and USSD | Africa's Talking API |
-| Version control | Git and GitHub |
+Only valid transitions are allowed. Each successful transition is recorded in report history. Rejection requires a reason, resolution requires a repair note, and an administrator closes a resolved report.
 
-React and Node.js are not used.
+### Water point status policy
 
-## Getting started
+The team has approved the following MVP policy (PRD FR-08):
 
-These steps describe the intended setup and will be confirmed once the Django project is scaffolded.
+- A water point is faulty while it has at least one linked report in `verified`, `assigned`, `in_progress` or `resolved`.
+- It is working when it has no linked reports in those states.
+- `reported` and `rejected` reports do not independently change its operational status.
 
-### Prerequisites
+A `resolved` report still counts as faulty until an administrator closes it. If multiple qualifying reports exist, the water point remains faulty until all have left those states. This status is derived from workflow records and is not proof of a physical inspection. Implement and test the rule in a service function. See FR-08 in the PRD.
 
-- Python 3.10 or newer
-- MySQL 8.0 or newer
-- Git
-- An Africa's Talking account. The sandbox is enough for development.
+## 6. Shortage advisories
 
-### Setup
+Advisories are public notices published by administrators; they are separate from fault reports and do not enter the repair workflow.
+
+- The pilot administrative ward is **Kibarani Ward**. The pilot locality is **Misufini**, within Kibarani Ward.
+- An advisory is linked to Kibarani Ward and contains a message, creator, publication/creation date and active/inactive state.
+- The message can name Misufini when a notice applies only to that locality.
+- Active advisories for Kibarani Ward appear on the public home page; inactive advisories are hidden from residents.
+- Administrators control deactivation. Automatic expiry is not part of the MVP.
+- Publishing and reading advisories must work without SMS. Outbound SMS broadcast is optional.
+- The application must not independently make water-safety claims; health or water-quality warnings need an authoritative basis.
+
+## 7. Project structure
+
+The following is the intended structure. Keep it consistent as the project is scaffolded.
+
+```text
+kilifi-waterpoint/
+├── config/                  # Django settings and root URLs
+├── apps/
+│   ├── accounts/             # Custom user model, roles and authentication
+│   ├── waterpoints/          # Ward/water point models, map data and proximity
+│   ├── reports/              # Reports, assignments, status history and services
+│   ├── dashboard/            # Administrator and technician pages
+│   ├── advisories/            # Ward shortage advisories
+│   └── notifications/         # Optional outbound SMS integration
+├── templates/
+│   ├── base.html
+│   ├── public/
+│   └── dashboard/
+├── static/
+│   ├── css/
+│   ├── js/
+│   └── images/
+├── media/                    # Local uploaded photos; never commit
+├── docs/
+│   └── diagrams/              # Editable diagrams and exports
+├── tests/                     # Shared integration/acceptance tests if needed
+├── .env.example
+├── .gitignore
+├── AGENTS.md
+├── manage.py
+├── requirements.txt
+├── PRD.md
+└── README.md
+```
+
+Each Django app should contain only the modules it needs. For example, create serializers and API URL modules where that app actually exposes API functionality; do not create empty placeholder files solely for uniformity.
+
+## 8. Prerequisites
+
+- Python 3.10 or newer (use the version agreed by the team).
+- MySQL 8.0 or newer.
+- Git.
+- A GitHub account and GitHub CLI (`gh`) if managing issues from the terminal.
+- Africa's Talking sandbox account only if implementing optional SMS.
+
+On Debian/Ubuntu, installing `mysqlclient` may require system packages such as:
 
 ```bash
-# 1. Clone the repository
-git clone https://github.com/<organisation>/kilifi-waterpoint.git
+sudo apt update
+sudo apt install build-essential pkg-config default-libmysqlclient-dev
+```
+
+The exact package may vary by distribution.
+
+## 9. Local setup
+
+### 8.1 Clone the repository
+
+```bash
+git clone <REPOSITORY_URL>
 cd kilifi-waterpoint
+```
 
-# 2. Create and activate a virtual environment
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+Replace `<REPOSITORY_URL>` with the team's actual GitHub repository URL.
 
-# 3. Install dependencies
+### 8.2 Create and activate a virtual environment
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+On Windows PowerShell:
+
+```powershell
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+```
+
+### 8.3 Install dependencies
+
+```bash
+python -m pip install --upgrade pip
 pip install -r requirements.txt
+```
 
-# 4. Configure environment variables
-cp .env.example .env             # then edit .env
+### 8.4 Configure environment variables
 
-# 5. Create the database
-mysql -u root -p -e "CREATE DATABASE kilifi_waterpoint CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+```bash
+cp .env.example .env
+```
 
-# 6. Apply migrations and create an administrator
+Edit `.env` with local settings. Never commit this file.
+
+### 8.5 Create the MySQL database
+
+Example:
+
+```sql
+CREATE DATABASE kilifi_waterpoint
+  CHARACTER SET utf8mb4
+  COLLATE utf8mb4_unicode_ci;
+```
+
+Create a dedicated local database user where practical rather than using the MySQL root account for application development.
+
+### 8.6 Apply migrations
+
+```bash
+python manage.py check
 python manage.py migrate
-python manage.py createsuperuser
+```
 
-# 7. Start the development server
+Create a staff superuser:
+
+```bash
+python manage.py createsuperuser
+```
+
+### 8.7 Load sample data
+
+Once the seed command has been implemented, use the command documented by the team. The command must be safe to run more than once and must not create duplicate seed records.
+
+### 8.8 Start the server
+
+```bash
 python manage.py runserver
 ```
 
-Installing `mysqlclient` may need system packages. On Debian and Ubuntu, install `libmysqlclient-dev` and `pkg-config` first.
+Open the local development URL printed by Django.
 
-### Configuration
+## 10. Environment configuration
 
-Settings are read from environment variables. Copy `.env.example` to `.env` and fill in the values. Never commit `.env`.
+The `.env.example` file should document every required variable. Expected configuration includes:
 
-| Variable | Description |
-|---|---|
-| `SECRET_KEY` | Django secret key |
-| `DEBUG` | `True` for local development, `False` in any deployed environment |
-| `ALLOWED_HOSTS` | Comma-separated list of allowed hostnames |
-| `DB_NAME`, `DB_USER`, `DB_PASSWORD` | MySQL credentials |
-| `DB_HOST`, `DB_PORT` | MySQL host and port |
-| `AT_USERNAME` | Africa's Talking username (`sandbox` for testing) |
-| `AT_API_KEY` | Africa's Talking API key |
+| Variable        | Purpose                                   |
+| --------------- | ----------------------------------------- |
+| `SECRET_KEY`    | Django secret key                         |
+| `DEBUG`         | Local development debug setting           |
+| `ALLOWED_HOSTS` | Comma-separated allowed hostnames         |
+| `DB_NAME`       | MySQL database name                       |
+| `DB_USER`       | MySQL application user                    |
+| `DB_PASSWORD`   | MySQL application password                |
+| `DB_HOST`       | MySQL host                                |
+| `DB_PORT`       | MySQL port                                |
+| `AT_USERNAME`   | Optional Africa's Talking username        |
+| `AT_API_KEY`    | Optional Africa's Talking sandbox API key |
 
-### Testing the SMS and USSD webhooks locally
+Optional SMS variables should not be required to run the core application.
 
-Africa's Talking can only call a public HTTPS address. During development, expose your local server with a tunnelling tool such as ngrok, then set the callback URLs in the Africa's Talking dashboard to point at it. The webhook endpoints will be documented in `docs/` when they are implemented.
+## 11. Tests
 
-### Running the tests
+Run the automated test suite with:
 
 ```bash
 python manage.py test
 ```
 
-## Project structure
+At minimum, automated tests should cover:
 
-*Planned. The layout may change as development progresses.*
+- Valid and invalid report status transitions.
+- Status history creation.
+- Role and assignment permissions.
+- Public report submission and tracking.
+- Phone-number validation.
+- Photo upload validation.
+- Nearby search distance and ordering.
+- Water point status reconciliation when multiple reports exist.
+- Advisory publication and visibility.
 
-```text
-kilifi-waterpoint/
-├── config/            # Django settings, URLs, WSGI/ASGI
-├── apps/
-│   ├── accounts/      # Users, roles, authentication
-│   ├── waterpoints/   # Water point records and proximity search
-│   ├── reports/       # Reports, verification, assignment, status history
-│   ├── dashboard/     # Administrator and technician pages
-│   └── notifications/ # Africa's Talking client, webhooks, advisories
-├── templates/
-├── static/
-├── media/             # Uploaded fault photos (not committed)
-├── docs/
-│   └── diagrams/      # Architecture, ERD and UML diagrams
-├── tests/
-├── manage.py
-├── requirements.txt
-├── .env.example
-└── README.md
-```
+A manual end-to-end test must also demonstrate the complete report-to-closure workflow using seeded data.
 
-Business rules such as verification, duplicate checks and allowed status changes belong in service functions inside each app, not in views. This way a report submitted on the web and one received by SMS follow the same rules.
+## 12. Git and pull request workflow
 
-## Development workflow
+- `main` must remain in a working state.
+- Do not commit directly to `main`.
+- Create one branch per issue, for example `feature/waterpoint-map` or `fix/report-tracking-validation`.
+- Keep changes focused on the assigned issue.
+- Use clear imperative commit messages, for example `Add report status history model`.
+- Open a pull request for each completed issue or coherent group of small issues.
+- At least one teammate must review each pull request before merging.
+- Run relevant tests before requesting review.
+- Update documentation when behaviour, setup or architecture changes.
+- Never commit `.env`, credentials, database dumps or uploaded media.
 
-- `main` always holds working code. Do not commit to it directly.
-- Create one branch per task, named like `feature/report-form` or `fix/map-marker-status`.
-- Write clear commit messages in the imperative, for example `Add report status history model`.
-- Open a pull request for every change, and have at least one teammate review it before merging.
-- Keep pull requests small and focused on a single task.
-- Follow PEP 8 for Python and keep templates and JavaScript readable.
-- Never commit secrets, `.env` files, database dumps or uploaded media.
+## 13. Working with OpenCode and AI agents
 
-## Scope
+AI-generated changes are contributions, not automatically approved code.
 
-This is a prototype built for a university course. The planned scope is:
+Before implementation, read:
 
-- A single pilot ward in Kilifi County, to be confirmed. The prototype runs on mock data first, and the team will collect real water point data later.
-- The core flow: browse the map, report a fault, verify, assign, repair and close.
-- Shortage advisories sent from the administrator interface.
-- SMS notifications, with USSD reporting as a stretch goal.
+- `PRD.md`
+- `AGENTS.md`
+- The relevant GitHub issue
+- Relevant models, services and tests already in the repository
 
-It is not intended to map every water point in the county or to integrate with existing utility billing or asset systems.
+Agents must:
 
-## Roadmap
+- Follow the approved stack and project structure.
+- Implement only the scope of the assigned issue.
+- Keep business rules in service functions.
+- Add or update tests for changed behaviour.
+- Avoid unrelated refactoring and unapproved dependencies.
+- Never invent requirements when the PRD is silent; raise the question for team clarification.
+- Summarise changed files, tests run and any assumptions.
 
-- [ ] Requirements, use cases and system diagrams
-- [ ] Database and ERD design
-- [ ] Project scaffold, authentication and roles
-- [ ] Water points and map view
-- [ ] Fault reporting and report tracking
-- [ ] Administrator and technician workflows
-- [ ] SMS notifications and shortage advisories
-- [ ] USSD reporting
-- [ ] Testing, usability evaluation and documentation
+A teammate must review the diff and test results before merging.
 
-## Security and data protection
+## 14. Data protection
 
-The system stores phone numbers, which are personal data. Collect only what is needed, restrict access by role, and handle the data in line with Kenya's Data Protection Act, 2019. API keys and secrets must only ever live in environment variables.
+The application stores reporter phone numbers and may store fault photos. Collect only what the prototype needs, restrict staff access, avoid exposing phone numbers on public pages and handle data in line with Kenya's Data Protection Act, 2019.
 
-## Team
+## 15. Team and academic context
 
-Developed by four BSc Computer Science students at Pwani University for the course *Event Project in Software Engineering Concepts*.
+Developed by four BSc Computer Science students at Pwani University for the course _Event Project in Software Engineering Concepts_.
 
-- Emmanuel Kibet
-- Katy Safari
-- Pfeiffer Makau
-- Peter Kimanzi
+## 16. Project documents
 
-## License
+- [`PRD.md`](PRD.md) — authoritative product requirements and acceptance criteria.
+- `docs/diagrams/` — architecture, ERD and UML diagrams.
+- `AGENTS.md` — repository-level instructions for contributors and coding agents.
 
-No licence has been chosen yet. Until one is added, all rights are reserved by the authors.
+## 17. License
+
+No license has been selected. Until the team adds one, all rights are reserved by the authors.
