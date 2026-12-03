@@ -270,8 +270,9 @@ Requirements:
 
 | Area | Technology |
 |---|---|
-| Backend | Django and Django REST Framework |
-| Database | MySQL 8.0+ |
+| Runtime | Python 3.12+ |
+| Backend | Django 6.1.3 and Django REST Framework |
+| Database | MySQL 8.4+ |
 | Frontend | Django Templates, HTML, CSS and vanilla JavaScript |
 | Mapping | Leaflet.js and OpenStreetMap tiles |
 | Geospatial distance | MySQL `ST_Distance_Sphere` |
@@ -332,12 +333,12 @@ The following product decisions have been approved by the team and are part of t
 | Advisory behaviour | Ward-level Kibarani notices; explicit active/inactive state; administrator controls deactivation; no automatic expiry |
 | Advisory and SMS relationship | Advisories must work on the website without SMS; outbound SMS is optional |
 | Reassignment | Preserve assignment history; no reassignment after work starts in MVP |
+| Runtime versions | Python 3.12+ and Django 6.1.3 |
 
 The following implementation details still need to be selected and documented during development:
 
 - Nearby search result limit and distance unit.
 - Maximum photo size and allowed image formats.
-- Python and Django versions supported by the team.
 - Who is responsible for collecting and verifying the Misufini water point dataset.
 - Final demonstration requirements and deadline from the lecturer/team.
 

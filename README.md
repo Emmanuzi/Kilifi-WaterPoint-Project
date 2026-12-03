@@ -45,8 +45,9 @@ Inbound SMS, USSD, resident accounts, duplicate detection, offline mode, real-ti
 
 | Area                    | Technology                                         |
 | ----------------------- | -------------------------------------------------- |
-| Backend                 | Django and Django REST Framework                   |
-| Database                | MySQL 8.0+                                         |
+| Runtime                 | Python 3.12+                                       |
+| Backend                 | Django 6.1.3 and Django REST Framework              |
+| Database                | MySQL 8.4+                                         |
 | Frontend                | Django Templates, HTML, CSS and vanilla JavaScript |
 | Mapping                 | Leaflet.js with OpenStreetMap tiles                |
 | Nearby search           | MySQL `ST_Distance_Sphere`                         |
@@ -69,7 +70,7 @@ flowchart TB
     API["Django REST Framework endpoints"]
     Templates["Django templates"]
     Services["Application service functions"]
-    DB[("MySQL 8")]
+    DB[("MySQL 8.4+")]
     OSM["OpenStreetMap tile service"]
     AT["Africa's Talking sandbox (optional)"]
 
@@ -140,8 +141,7 @@ kilifi-waterpoint/
 │   ├── waterpoints/          # Ward/water point models, map data and proximity
 │   ├── reports/              # Reports, assignments, status history and services
 │   ├── dashboard/            # Administrator and technician pages
-│   ├── advisories/            # Ward shortage advisories
-│   └── notifications/         # Optional outbound SMS integration
+│   └── notifications/         # Ward shortage advisories and optional outbound SMS
 ├── templates/
 │   ├── base.html
 │   ├── public/
@@ -167,8 +167,8 @@ Each Django app should contain only the modules it needs. For example, create se
 
 ## 8. Prerequisites
 
-- Python 3.10 or newer (use the version agreed by the team).
-- MySQL 8.0 or newer.
+- Python 3.12 or newer.
+- MySQL 8.4 or newer.
 - Git.
 - A GitHub account and GitHub CLI (`gh`) if managing issues from the terminal.
 - Africa's Talking sandbox account only if implementing optional SMS.
@@ -184,7 +184,7 @@ The exact package may vary by distribution.
 
 ## 9. Local setup
 
-### 8.1 Clone the repository
+### 9.1 Clone the repository
 
 ```bash
 git clone <REPOSITORY_URL>
@@ -193,7 +193,7 @@ cd kilifi-waterpoint
 
 Replace `<REPOSITORY_URL>` with the team's actual GitHub repository URL.
 
-### 8.2 Create and activate a virtual environment
+### 9.2 Create and activate a virtual environment
 
 ```bash
 python3 -m venv .venv
@@ -207,14 +207,14 @@ py -m venv .venv
 .venv\Scripts\Activate.ps1
 ```
 
-### 8.3 Install dependencies
+### 9.3 Install dependencies
 
 ```bash
 python -m pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### 8.4 Configure environment variables
+### 9.4 Configure environment variables
 
 ```bash
 cp .env.example .env
@@ -222,7 +222,7 @@ cp .env.example .env
 
 Edit `.env` with local settings. Never commit this file.
 
-### 8.5 Create the MySQL database
+### 9.5 Create the MySQL database
 
 Example:
 
@@ -234,7 +234,7 @@ CREATE DATABASE kilifi_waterpoint
 
 Create a dedicated local database user where practical rather than using the MySQL root account for application development.
 
-### 8.6 Apply migrations
+### 9.6 Apply migrations
 
 ```bash
 python manage.py check
@@ -247,11 +247,11 @@ Create a staff superuser:
 python manage.py createsuperuser
 ```
 
-### 8.7 Load sample data
+### 9.7 Load sample data
 
 Once the seed command has been implemented, use the command documented by the team. The command must be safe to run more than once and must not create duplicate seed records.
 
-### 8.8 Start the server
+### 9.8 Start the server
 
 ```bash
 python manage.py runserver
@@ -275,6 +275,7 @@ The `.env.example` file should document every required variable. Expected config
 | `DB_PORT`       | MySQL port                                |
 | `AT_USERNAME`   | Optional Africa's Talking username        |
 | `AT_API_KEY`    | Optional Africa's Talking sandbox API key |
+| `AT_SENDER_ID`  | Optional Africa's Talking sender ID       |
 
 Optional SMS variables should not be required to run the core application.
 
