@@ -7,8 +7,9 @@
 - Pilot locality: Misufini, within Kibarani Ward, Kilifi North Constituency, Kilifi County. The `Ward` entity represents Kibarani; Misufini is the pilot locality within it.
 
 ## Approved stack and constraints
-- Django and Django REST Framework.
-- MySQL 8.0+.
+- Django 6.1.3 and Django REST Framework.
+- Python 3.12+.
+- MySQL 8.4+.
 - Django Templates with plain HTML, CSS and vanilla JavaScript.
 - Leaflet.js with OpenStreetMap tiles and attribution.
 - Africa's Talking is optional for outbound sandbox SMS only; the core MVP must work without it.
@@ -52,6 +53,7 @@
 ## Git and AI-assisted workflow
 - Make small, focused changes that address the assigned issue; avoid unrelated refactoring.
 - Work on a feature/fix branch; do not commit directly to `main`.
+- Whenever asked to verify an issue, run `gh issue view <number> --comments`.
 - Ask before adding a dependency or changing the approved stack, data model, scope or business rules.
 - Do not invent requirements where the PRD is silent; identify the gap and ask the team.
 - Before finishing, report changed files, tests run and any assumptions or unresolved questions.
