@@ -1,5 +1,14 @@
 from django.contrib.auth.models import AbstractUser, UserManager as DjangoUserManager
+from django.core.validators import RegexValidator
 from django.db import models
+
+KENYAN_PHONE_VALIDATOR = RegexValidator(
+    regex=r"^(?:\+254|0)[17]\d{8}$",
+    message=(
+        "Enter a Kenyan phone number in the format +2547XXXXXXXX "
+        "or 07XXXXXXXX."
+    ),
+)
 
 
 class UserManager(DjangoUserManager):
@@ -30,7 +39,8 @@ class User(AbstractUser):
     phone_number = models.CharField(
         max_length=20,
         blank=True,
-        help_text="Staff contact phone number.",
+        validators=[KENYAN_PHONE_VALIDATOR],
+        help_text="Staff contact phone number, e.g. +254712345678 or 0712345678.",
     )
 
     objects = UserManager()
