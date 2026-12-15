@@ -152,6 +152,7 @@ kilifi-waterpoint/
 │   └── images/
 ├── media/                    # Local uploaded photos; never commit
 ├── docs/
+│   ├── data-model.md          # Data model reference derived from the PRD
 │   └── diagrams/              # Editable diagrams and exports
 ├── tests/                     # Shared integration/acceptance tests if needed
 ├── .env.example
@@ -348,6 +349,7 @@ Developed by four BSc Computer Science students at Pwani University for the cour
 ## 16. Project documents
 
 - [`PRD.md`](PRD.md) — authoritative product requirements and acceptance criteria.
+- `docs/data-model.md` — entities, relationships and service-owned rules.
 - `docs/diagrams/` — architecture, ERD and UML diagrams.
 - `AGENTS.md` — repository-level instructions for contributors and coding agents.
 

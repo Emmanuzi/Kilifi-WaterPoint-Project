@@ -1,7 +1,7 @@
 # Kilifi WaterPoint — Product Requirements Document
 
-**Version:** 1.1 (team-approved baseline)  
-**Updated:** 2 December 2026  
+**Version:** 1.2 (team-approved baseline)  
+**Updated:** 15 December 2026  
 **Project type:** Academic software engineering prototype  
 **Team:** Four BSc Computer Science students, Pwani University
 
@@ -66,6 +66,7 @@ An administrator can:
 - Assign a verified report to a technician.
 - Close a resolved report.
 - Create and edit water points.
+- Deactivate or reactivate a water point without deleting it or its reports.
 - Manage staff users through Django admin.
 - Create, edit, deactivate and publish shortage advisories.
 
@@ -84,6 +85,8 @@ An administrator can:
 
 - Store each water point's name, ward, coordinates and operational status.
 - The MVP operational statuses are `working` and `faulty`.
+- Store an `is_active` flag. Only active water points appear on the public map, in nearby results and on public water point pages, and only active water points can receive new reports.
+- Deactivating a water point preserves its reports, assignments and status history; administrators can reactivate it at any time.
 - Display registered water points on a Leaflet map using OpenStreetMap tiles.
 - Use visibly distinct markers for working and faulty points.
 - A marker popup displays the water point name, ward and status.
@@ -97,6 +100,7 @@ An administrator can:
 - Validate latitude and longitude before querying.
 - Use MySQL 8 spatial functions, including `ST_Distance_Sphere`, to calculate distances.
 - Return the nearest water points ordered by distance.
+- Return only active water points.
 - Return distance in a documented unit and apply a documented result limit.
 - Handle denied permission, unavailable location, timeout and unsupported geolocation without breaking the page.
 - Coordinate handling must be consistent: geographic points use longitude as X and latitude as Y.
@@ -112,6 +116,7 @@ A resident can submit:
 
 Requirements:
 - No resident account is required.
+- The submitted water point must be active.
 - Validate all fields on the server.
 - Generate a unique, non-guessable report reference.
 - New reports start in `reported`.
@@ -330,6 +335,7 @@ The following product decisions have been approved by the team and are part of t
 | Pilot locality | Misufini, within Kibarani Ward, Kilifi North Constituency, Kilifi County |
 | Administrative geography | The `Ward` record represents Kibarani; Misufini is the pilot locality within it |
 | Water point status policy | FR-08 is approved and must be implemented as written |
+| Water point visibility | A water point has an `is_active` flag. Inactive water points are hidden from the public map, nearby search and public detail pages, and reject new reports, while their reports, assignments and status history are preserved and remain visible to staff. Administrators control the flag. |
 | Advisory behaviour | Ward-level Kibarani notices; explicit active/inactive state; administrator controls deactivation; no automatic expiry |
 | Advisory and SMS relationship | Advisories must work on the website without SMS; outbound SMS is optional |
 | Reassignment | Preserve assignment history; no reassignment after work starts in MVP |
