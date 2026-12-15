@@ -1,6 +1,6 @@
 # Data Model
 
-Derived from `PRD.md` v1.2, which is the authoritative source. If this file and the PRD disagree, the PRD wins. Change the PRD first, then this file, the ERD, the issues and the code. Table names follow Django's pattern `<app>_<model>`.
+Derived from `PRD.md` v1.3, which is the authoritative source. If this file and the PRD disagree, the PRD wins. Change the PRD first, then this file, the ERD, the issues and the code. Table names follow Django's pattern `<app>_<model>`.
 
 ## Overview
 
@@ -84,6 +84,7 @@ Ordering: `name`. The pilot ward is Kibarani. Misufini is the pilot locality ins
 | `longitude` | `DecimalField(max_digits=9, decimal_places=6)` | between -180 and 180 |
 | `status` | `CharField(20)` | `working` or `faulty`. Default `working` |
 | `is_active` | `BooleanField` | default `True`. Public-listing switch |
+| `photo` | `ImageField(upload_to="water_point_photos/%Y/%m/", max_length=255)` | blank allowed. Optional water point photo shown on the public detail page. Validate content, type and size, and do not trust the filename |
 | `created_at`, `updated_at` | `DateTimeField` | |
 
 - Constraints: database `CheckConstraint`s for the latitude and longitude ranges, in addition to field validators. Water point names are not unique; two points in the same ward may share a name.
@@ -92,6 +93,7 @@ Ordering: `name`. The pilot ward is Kibarani. Misufini is the pilot locality ins
 - `status` is a derived value. It is recalculated by the status service (see FR-08 below) and is not edited by hand. The seed command must use the same service.
 - `is_active` controls public visibility only; it is not an operational status. Inactive water points are hidden from the public map, nearby search and public detail pages, and reject new reports. Their reports, assignments and status history are preserved and remain visible to staff. Only administrators change the flag.
 - There is no `description` field.
+- `photo` is optional; it does not affect public visibility, operational status or report eligibility. Map popups show name, ward and status only (FR-02).
 
 ## reports
 

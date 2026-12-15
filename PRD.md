@@ -1,6 +1,6 @@
 # Kilifi WaterPoint — Product Requirements Document
 
-**Version:** 1.2 (team-approved baseline)  
+**Version:** 1.3 (team-approved baseline)  
 **Updated:** 15 December 2026  
 **Project type:** Academic software engineering prototype  
 **Team:** Four BSc Computer Science students, Pwani University
@@ -84,6 +84,7 @@ An administrator can:
 ### FR-02: Water point catalogue and map
 
 - Store each water point's name, ward, coordinates and operational status.
+- Store an optional photo for each water point and display it on the public water point detail page when present.
 - The MVP operational statuses are `working` and `faulty`.
 - Store an `is_active` flag. Only active water points appear on the public map, in nearby results and on public water point pages, and only active water points can receive new reports.
 - Deactivating a water point preserves its reports, assignments and status history; administrators can reactivate it at any time.
@@ -336,6 +337,7 @@ The following product decisions have been approved by the team and are part of t
 | Administrative geography | The `Ward` record represents Kibarani; Misufini is the pilot locality within it |
 | Water point status policy | FR-08 is approved and must be implemented as written |
 | Water point visibility | A water point has an `is_active` flag. Inactive water points are hidden from the public map, nearby search and public detail pages, and reject new reports, while their reports, assignments and status history are preserved and remain visible to staff. Administrators control the flag. |
+| Water point photo | A water point may have one optional photo stored as `photo`. It is shown on the public detail page when present, managed by administrators, and imported from pilot data when available. Uploads are validated server-side (content, type and size); filenames and client MIME types are never trusted. |
 | Advisory behaviour | Ward-level Kibarani notices; explicit active/inactive state; administrator controls deactivation; no automatic expiry |
 | Advisory and SMS relationship | Advisories must work on the website without SMS; outbound SMS is optional |
 | Reassignment | Preserve assignment history; no reassignment after work starts in MVP |
