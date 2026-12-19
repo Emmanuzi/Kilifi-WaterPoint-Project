@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Report
+from .models import Assignment, Report, ReportUpdate
 
 
 @admin.register(Report)
@@ -34,3 +34,47 @@ class ReportAdmin(admin.ModelAdmin):
     def has_delete_permission(self, request, obj=None):
         # Preserve report status history and water point relationships.
         return False
+
+
+class ReadOnlyHistoryAdmin(admin.ModelAdmin):
+    """Expose append-only workflow history without mutating controls."""
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(ReportUpdate)
+class ReportUpdateAdmin(ReadOnlyHistoryAdmin):
+    list_display = (
+        "report",
+        "from_status",
+        "to_status",
+        "changed_by",
+        "created_at",
+    )
+    list_filter = ("to_status",)
+    search_fields = ("report__reference",)
+    list_select_related = ("report", "changed_by")
+    readonly_fields = (
+        "report",
+        "from_status",
+        "to_status",
+        "changed_by",
+        "note",
+        "created_at",
+    )
+
+
+@admin.register(Assignment)
+class AssignmentAdmin(ReadOnlyHistoryAdmin):
+    list_display = ("report", "technician", "assigned_by", "assigned_at")
+    list_filter = ("technician", "assigned_by")
+    search_fields = ("report__reference", "technician__username")
+    list_select_related = ("report", "technician", "assigned_by")
+    readonly_fields = ("report", "technician", "assigned_by", "assigned_at")
