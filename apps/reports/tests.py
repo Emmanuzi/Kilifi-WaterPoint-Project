@@ -1,14 +1,19 @@
+import io
 from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import IntegrityError, models, transaction
 from django.db.models.deletion import ProtectedError
 from django.test import TestCase
 from django.utils import timezone
+from PIL import Image
 
 from apps.waterpoints.models import Ward, WaterPoint
+from apps.waterpoints.validators import validate_photo
 
 from .models import Assignment, Report, ReportUpdate
 
@@ -43,6 +48,15 @@ class ReportModelTests(TestCase):
         report = self.make_report(**overrides)
         report.save()
         return report
+
+    def make_image(self, image_format="PNG", filename="photo.png"):
+        buffer = io.BytesIO()
+        Image.new("RGB", (2, 2), color="green").save(buffer, format=image_format)
+        return SimpleUploadedFile(
+            filename,
+            buffer.getvalue(),
+            content_type=f"image/{image_format.lower()}",
+        )
 
     def test_defaults(self):
         report = self.create_report()
@@ -173,6 +187,57 @@ class ReportModelTests(TestCase):
         self.assertEqual(field.upload_to, "report_photos/%Y/%m/")
         self.assertEqual(field.max_length, 255)
         self.assertTrue(field.blank)
+        self.assertIn(validate_photo, field.validators)
+
+    def test_photo_is_optional(self):
+        self.make_report().full_clean()
+
+    def test_photo_accepts_valid_image(self):
+        report = self.make_report(photo=self.make_image())
+
+        report.full_clean()
+
+    def test_photo_rejects_content_that_is_not_an_image(self):
+        report = self.make_report(
+            photo=SimpleUploadedFile(
+                "photo.png",
+                b"not an image",
+                content_type="image/png",
+            )
+        )
+
+        with self.assertRaises(ValidationError) as context:
+            report.full_clean()
+
+        self.assertIn("photo", context.exception.message_dict)
+
+    def test_photo_rejects_disallowed_image_format(self):
+        report = self.make_report(
+            photo=self.make_image(image_format="GIF", filename="photo.gif")
+        )
+
+        with self.assertRaises(ValidationError) as context:
+            report.full_clean()
+
+        self.assertIn("photo", context.exception.message_dict)
+
+    def test_photo_rejects_oversized_file(self):
+        with patch("apps.waterpoints.validators.MAX_PHOTO_SIZE", 10):
+            report = self.make_report(photo=self.make_image())
+
+            with self.assertRaises(ValidationError) as context:
+                report.full_clean()
+
+        self.assertIn("photo", context.exception.message_dict)
+
+    def test_photo_rejects_images_with_too_many_pixels(self):
+        with patch("apps.waterpoints.validators.MAX_IMAGE_PIXELS", 1):
+            report = self.make_report(photo=self.make_image())
+
+            with self.assertRaises(ValidationError) as context:
+                report.full_clean()
+
+        self.assertIn("photo", context.exception.message_dict)
 
     def test_field_max_lengths(self):
         self.assertEqual(Report._meta.get_field("category").max_length, 20)
