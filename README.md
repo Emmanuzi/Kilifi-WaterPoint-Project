@@ -271,7 +271,13 @@ The mock data includes active working and faulty points plus one inactive point 
 python manage.py runserver
 ```
 
-Open the local development URL printed by Django. The public water point map is at `/map/` and loads active water points from `/api/waterpoints/`.
+Open the local development URL printed by Django. The public water point map is at `/map/` and loads active water points from `/api/waterpoints/`. The map's **Near me** button requests browser geolocation and loads the closest active points from `/api/waterpoints/nearby/?latitude=<lat>&longitude=<lon>` (up to 5 neighbours, with `distance_m` in metres). Browsers only allow geolocation on `localhost` or HTTPS.
+
+Manual geolocation checks on `/map/`:
+
+- **Allowed:** allow the location prompt → up to 5 nearest active points appear with name, ward, status, distance and detail links, plus one blue “Your location” marker. Clicking **Near me** again replaces the results and marker instead of duplicating them.
+- **Denied:** choose **Block** in the permission prompt → an explanatory denied message appears and the base map remains usable.
+- **Unavailable/unsupported/timeout:** disable location services, use a browser without geolocation, or let the request time out → an explanatory message appears without breaking the map. If the nearby API fails, use the **Try again** action in the results panel.
 
 ## 10. Environment configuration
 

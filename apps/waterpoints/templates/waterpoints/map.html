@@ -21,14 +21,45 @@
         </p>
     </div>
 
-    <p id="map-status" class="map-status" role="status" aria-live="polite">Loading water points…</p>
+    <div class="map-toolbar">
+        <p id="map-status" class="map-status" role="status" aria-live="polite">Loading water points…</p>
+        <button id="map-retry" class="button button--secondary" type="button" hidden>
+            Try again
+        </button>
+    </div>
+
+    <div class="map-controls">
+        <ul class="map-legend" aria-label="Water point status legend">
+            <li>
+                <span class="map-legend__marker map-legend__marker--working" aria-hidden="true">W</span>
+                Working
+            </li>
+            <li>
+                <span class="map-legend__marker map-legend__marker--faulty" aria-hidden="true">!</span>
+                Faulty
+            </li>
+        </ul>
+        <button id="near-me-button" class="button button--secondary" type="button">
+            Near me
+        </button>
+    </div>
+
+    <section id="nearby-panel" class="nearby-panel" aria-labelledby="nearby-heading" hidden>
+        <h2 id="nearby-heading" class="nearby-panel__heading">Nearest water points</h2>
+        <p id="nearby-status" class="nearby-status" role="status" aria-live="polite"></p>
+        <button id="nearby-retry" class="button button--secondary" type="button" hidden>
+            Try again
+        </button>
+        <ol id="nearby-results" class="nearby-results" aria-label="Nearest water points" hidden></ol>
+    </section>
 
     <div
         id="map"
         class="map"
-        role="application"
+        role="region"
         aria-label="Map of active water points in Misufini, Kibarani Ward"
         data-waterpoints-url="{% url 'api-waterpoint-list' %}"
+        data-nearby-url="{% url 'api-waterpoint-nearby' %}"
         data-detail-url-template="{% url 'waterpoint-detail' 0 %}"
     ></div>
 
