@@ -11,8 +11,12 @@
 
     const mapElement = document.getElementById("map");
     const statusElement = document.getElementById("map-status");
+    const retryButton = document.getElementById("map-retry");
+    const requestedWaterPointId = Number(
+        new URLSearchParams(window.location.search).get("water_point")
+    );
 
-    function setStatus(message, type) {
+    function setStatus(message, type, showRetry) {
         if (!statusElement) {
             return;
         }
@@ -22,6 +26,9 @@
             statusElement.classList.add("map-status--error");
         } else if (type === "success") {
             statusElement.classList.add("map-status--success");
+        }
+        if (retryButton) {
+            retryButton.hidden = !showRetry;
         }
     }
 
@@ -81,6 +88,9 @@
     }
 
     async function loadWaterPoints() {
+        setStatus("Loading water points…");
+        markerLayer.clearLayers();
+
         try {
             const response = await fetch(mapElement.dataset.waterpointsUrl, {
                 headers: { Accept: "application/json" },
@@ -100,6 +110,7 @@
             }
 
             const bounds = [];
+            let focusMarker = null;
 
             waterPoints.forEach(function (waterPoint) {
                 const latitude = Number(waterPoint.latitude);
@@ -114,12 +125,21 @@
                     icon: createMarkerIcon(waterPoint.status),
                     title: waterPoint.name + " — " + statusLabel,
                     alt: waterPoint.name + ", " + statusLabel,
-                }).addTo(map);
+                });
                 marker.bindPopup(createPopupContent(waterPoint));
+                markerLayer.addLayer(marker);
                 bounds.push([latitude, longitude]);
+
+                if (Number(waterPoint.id) === requestedWaterPointId) {
+                    focusMarker = marker;
+                }
             });
 
-            if (bounds.length > 0) {
+            if (focusMarker) {
+                map.setView(focusMarker.getLatLng(), 16);
+                focusMarker.openPopup();
+                setStatus("Showing the selected water point.", "success");
+            } else if (bounds.length > 0) {
                 map.fitBounds(bounds, { padding: [24, 24], maxZoom: 16 });
                 setStatus(
                     bounds.length +
@@ -134,8 +154,9 @@
         } catch (error) {
             console.error(error);
             setStatus(
-                "Could not load water points. Please refresh and try again.",
-                "error"
+                "Could not load water points. Please try again.",
+                "error",
+                true
             );
         }
     }
@@ -144,15 +165,27 @@
         return;
     }
 
+    if (retryButton) {
+        retryButton.addEventListener("click", function () {
+            if (!window.L) {
+                window.location.reload();
+                return;
+            }
+            loadWaterPoints();
+        });
+    }
+
     if (!window.L) {
         setStatus(
-            "Could not load the map library. Check your connection and refresh.",
-            "error"
+            "Could not load the map library. Check your connection and try again.",
+            "error",
+            true
         );
         return;
     }
 
     const map = L.map(mapElement).setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+    const markerLayer = L.layerGroup().addTo(map);
 
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,

@@ -21,12 +21,28 @@
         </p>
     </div>
 
-    <p id="map-status" class="map-status" role="status" aria-live="polite">Loading water points…</p>
+    <div class="map-toolbar">
+        <p id="map-status" class="map-status" role="status" aria-live="polite">Loading water points…</p>
+        <button id="map-retry" class="button button--secondary" type="button" hidden>
+            Try again
+        </button>
+    </div>
+
+    <ul class="map-legend" aria-label="Water point status legend">
+        <li>
+            <span class="map-legend__marker map-legend__marker--working" aria-hidden="true">W</span>
+            Working
+        </li>
+        <li>
+            <span class="map-legend__marker map-legend__marker--faulty" aria-hidden="true">!</span>
+            Faulty
+        </li>
+    </ul>
 
     <div
         id="map"
         class="map"
-        role="application"
+        role="region"
         aria-label="Map of active water points in Misufini, Kibarani Ward"
         data-waterpoints-url="{% url 'api-waterpoint-list' %}"
         data-detail-url-template="{% url 'waterpoint-detail' 0 %}"

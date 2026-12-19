@@ -24,6 +24,12 @@ class MapPageTests(SimpleTestCase):
         self.assertContains(response, "leaflet@1.9.4/dist/leaflet.js")
         self.assertContains(response, "js/map.js")
         self.assertContains(response, "Loading water points")
+        self.assertContains(response, 'role="region"')
+        self.assertNotContains(response, 'role="application"')
+        self.assertContains(response, "Water point status legend")
+        self.assertContains(response, "map-legend__marker--working")
+        self.assertContains(response, "map-legend__marker--faulty")
+        self.assertContains(response, 'id="map-retry"')
         self.assertEqual(
             response["Referrer-Policy"], "strict-origin-when-cross-origin"
         )
@@ -48,6 +54,9 @@ class MapPageTests(SimpleTestCase):
         self.assertIn("attribution", script)
         self.assertIn("referrerPolicy", script)
         self.assertIn("strict-origin-when-cross-origin", script)
+        self.assertIn("map-retry", script)
+        self.assertIn("water_point", script)
+        self.assertIn("focusMarker", script)
 
 
 class WaterPointDetailViewTests(TestCase):
@@ -106,9 +115,11 @@ class WaterPointDetailViewTests(TestCase):
         self.assertContains(response, "No photo is available")
         self.assertContains(
             response,
-            f'/reports/new/?water_point={self.working_point.pk}',
+            f'/map/?water_point={self.working_point.pk}',
         )
-        self.assertContains(response, "Report a fault")
+        self.assertContains(response, "Report a fault (coming soon)")
+        self.assertContains(response, "button--disabled")
+        self.assertContains(response, "Fault reporting will be available")
 
     def test_active_water_point_photo_is_displayed(self):
         self.working_point.photo = self.make_photo()
