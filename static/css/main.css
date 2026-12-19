@@ -1,0 +1,304 @@
+:root {
+    --color-bg: #f5f8f6;
+    --color-surface: #ffffff;
+    --color-text: #1c2b24;
+    --color-muted: #56675d;
+    --color-primary: #0f6e56;
+    --color-primary-dark: #0a5442;
+    --color-working: #16805e;
+    --color-faulty: #c0392b;
+    --color-unknown: #64748b;
+    --color-border: #d6e2dc;
+    --radius: 10px;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    line-height: 1.5;
+}
+
+a {
+    color: var(--color-primary);
+}
+
+.site-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    padding: 0.85rem 1rem;
+    background: var(--color-primary);
+    color: #ffffff;
+}
+
+.site-header__brand {
+    color: #ffffff;
+    font-size: 1.1rem;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.site-nav {
+    display: flex;
+    gap: 1rem;
+}
+
+.site-nav__link {
+    color: #ffffff;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.site-nav__link:hover,
+.site-nav__link:focus-visible {
+    text-decoration: underline;
+}
+
+.site-main {
+    width: 100%;
+    max-width: 72rem;
+    margin: 0 auto;
+    padding: 1rem;
+}
+
+h1,
+h2 {
+    line-height: 1.2;
+}
+
+.button {
+    display: inline-block;
+    padding: 0.65rem 1rem;
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--color-primary);
+    color: #ffffff;
+    font: inherit;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.button:hover,
+.button:focus-visible {
+    background: var(--color-primary-dark);
+}
+
+.home {
+    padding: 1.5rem 0;
+}
+
+.map-page__header {
+    margin-bottom: 0.75rem;
+}
+
+.map-page__intro {
+    color: var(--color-muted);
+    margin-top: 0;
+}
+
+.map-status {
+    min-height: 1.5rem;
+    margin: 0 0 0.75rem;
+    color: var(--color-muted);
+    font-size: 0.95rem;
+}
+
+.map-status--error {
+    color: var(--color-faulty);
+    font-weight: 600;
+}
+
+.map-status--success {
+    color: var(--color-primary-dark);
+}
+
+.map {
+    width: 100%;
+    min-height: 18rem;
+    height: 68vh;
+    max-height: 36rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: #dfe8e3;
+    overflow: hidden;
+}
+
+/* Distinct marker shapes and letters make status readable without colour alone. */
+.wp-marker {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border: 2px solid #ffffff;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+    color: #ffffff;
+    font-size: 0.9rem;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.wp-marker--working {
+    background: var(--color-working);
+    border-radius: 50%;
+}
+
+.wp-marker--faulty {
+    background: var(--color-faulty);
+    border-radius: 5px;
+}
+
+.wp-marker--unknown {
+    background: var(--color-unknown);
+    border-radius: 50%;
+}
+
+.wp-marker__symbol {
+    display: block;
+}
+
+.wp-popup {
+    min-width: 10rem;
+    line-height: 1.4;
+}
+
+.wp-popup__name {
+    display: block;
+    font-size: 1rem;
+}
+
+.wp-popup__ward {
+    color: var(--color-muted);
+    font-size: 0.9rem;
+}
+
+.wp-popup__status {
+    margin-top: 0.25rem;
+    font-weight: 600;
+}
+
+.wp-popup__link {
+    display: inline-block;
+    margin-top: 0.4rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.leaflet-popup-content {
+    margin: 0.75rem 0.9rem;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.waterpoint-detail {
+    max-width: 44rem;
+}
+
+.back-link {
+    display: inline-block;
+    margin-bottom: 1rem;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.waterpoint-detail__header h1 {
+    margin: 0 0 0.25rem;
+}
+
+.waterpoint-detail__ward {
+    margin: 0 0 0.5rem;
+    color: var(--color-muted);
+    font-size: 1.05rem;
+}
+
+.status-badge {
+    display: inline-block;
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    color: #ffffff;
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.status-badge--working {
+    background: var(--color-working);
+}
+
+.status-badge--faulty {
+    background: var(--color-faulty);
+}
+
+.waterpoint-detail__photo {
+    margin: 1.25rem 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    overflow: hidden;
+}
+
+.waterpoint-detail__photo img {
+    display: block;
+    width: 100%;
+    max-height: 28rem;
+    object-fit: cover;
+}
+
+.photo-placeholder {
+    margin: 0;
+    padding: 2.5rem 1rem;
+    color: var(--color-muted);
+    text-align: center;
+}
+
+.waterpoint-detail__facts {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0 0 1.5rem;
+    padding: 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+}
+
+.waterpoint-detail__facts div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+}
+
+.waterpoint-detail__facts dt {
+    color: var(--color-muted);
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.waterpoint-detail__facts dd {
+    margin: 0;
+    font-weight: 600;
+}
+
+@media (min-width: 640px) {
+    .site-header {
+        padding: 0.9rem 1.5rem;
+    }
+
+    .site-main {
+        padding: 1.5rem;
+    }
+
+    .waterpoint-detail__facts {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
