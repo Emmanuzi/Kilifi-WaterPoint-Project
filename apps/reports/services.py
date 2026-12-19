@@ -1,14 +1,23 @@
 """Service functions for fault reports."""
 
 import re
+import secrets
 
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
+
+from .models import Report, ReportUpdate
 
 KENYAN_MOBILE_NUMBER_RE = re.compile(r"^(?:\+254|0)([17]\d{8})$")
 KENYAN_PHONE_ERROR = (
     "Enter a Kenyan mobile number in the format +2547XXXXXXXX, "
     "+2541XXXXXXXX, 07XXXXXXXX or 01XXXXXXXX."
 )
+REFERENCE_PREFIX = "KWP-"
+REFERENCE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+REFERENCE_LENGTH = 8
+REFERENCE_MAX_ATTEMPTS = 5
+REFERENCE_ERROR = "Could not create a unique report reference. Please try again."
 
 
 def normalize_kenyan_phone(value):
@@ -21,3 +30,60 @@ def normalize_kenyan_phone(value):
         raise ValidationError(KENYAN_PHONE_ERROR)
 
     return "+254" + match.group(1)
+
+
+def generate_report_reference():
+    """Return a non-guessable report reference without look-alike characters."""
+    suffix = "".join(
+        secrets.choice(REFERENCE_ALPHABET) for _ in range(REFERENCE_LENGTH)
+    )
+    return REFERENCE_PREFIX + suffix
+
+
+def create_report(
+    *,
+    water_point,
+    category,
+    description,
+    reporter_phone,
+    photo=None,
+):
+    """Create a reported fault report and its initial history row atomically."""
+    if water_point is None or not getattr(water_point, "is_active", False):
+        raise ValidationError(
+            {"water_point": "Select an active water point."}
+        )
+    if not isinstance(description, str) or not description.strip():
+        raise ValidationError({"description": "Enter a description."})
+
+    description = description.strip()
+    reporter_phone = normalize_kenyan_phone(reporter_phone)
+    last_error = None
+
+    for _ in range(REFERENCE_MAX_ATTEMPTS):
+        report = Report(
+            reference=generate_report_reference(),
+            water_point=water_point,
+            category=category,
+            description=description,
+            photo=photo,
+            reporter_phone=reporter_phone,
+            status=Report.Status.REPORTED,
+        )
+
+        try:
+            with transaction.atomic():
+                report.full_clean(validate_unique=False)
+                report.save()
+                ReportUpdate.objects.create(
+                    report=report,
+                    from_status="",
+                    to_status=Report.Status.REPORTED,
+                    changed_by=None,
+                    note="",
+                )
+            return report
+        except IntegrityError as exc:
+            last_error = exc
+
+    raise ValidationError(REFERENCE_ERROR) from last_error
