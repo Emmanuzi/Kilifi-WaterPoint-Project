@@ -24,6 +24,9 @@ class MapPageTests(SimpleTestCase):
         self.assertContains(response, "leaflet@1.9.4/dist/leaflet.js")
         self.assertContains(response, "js/map.js")
         self.assertContains(response, "Loading water points")
+        self.assertEqual(
+            response["Referrer-Policy"], "strict-origin-when-cross-origin"
+        )
 
     def test_map_url_and_home_link(self):
         self.assertEqual(reverse("map"), "/map/")
@@ -43,6 +46,8 @@ class MapPageTests(SimpleTestCase):
         self.assertIn("View details", script)
         self.assertIn("OpenStreetMap", script)
         self.assertIn("attribution", script)
+        self.assertIn("referrerPolicy", script)
+        self.assertIn("strict-origin-when-cross-origin", script)
 
 
 class WaterPointDetailViewTests(TestCase):

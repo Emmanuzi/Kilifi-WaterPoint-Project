@@ -156,6 +156,8 @@
 
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 19,
+        // OSM's tile usage policy requires a Referer identifying this site.
+        referrerPolicy: "strict-origin-when-cross-origin",
         attribution:
             '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     }).addTo(map);
