@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Report a fault | Kilifi WaterPoint{% endblock %}
+
+{% block content %}
+<section class="report-page" aria-labelledby="report-heading">
+    <a class="back-link" href="{% url 'map' %}">&larr; Back to map</a>
+
+    <div class="report-page__header">
+        <h1 id="report-heading">Report a fault</h1>
+        <p class="report-page__intro">
+            Tell us about a problem at an active water point in Misufini, Kibarani Ward.
+            No account is needed.
+        </p>
+    </div>
+
+    <noscript>
+        <p class="report-status report-status--error" role="alert">
+            JavaScript is required to submit a fault report.
+        </p>
+    </noscript>
+
+    {% if active_water_points %}
+    <form
+        id="report-form"
+        class="report-form"
+        action="{% url 'api-report-create' %}"
+        method="post"
+        enctype="multipart/form-data"
+        data-api-url="{% url 'api-report-create' %}"
+        data-confirmation-url-base="/reports/submitted/"
+    >
+        <div class="form-field">
+            <label for="id_water_point">Water point</label>
+            <select
+                id="id_water_point"
+                name="water_point"
+                required
+                aria-describedby="water-point-help water-point-error"
+            >
+                <option value="" disabled{% if not selected_water_point_id %} selected{% endif %}>
+                    Choose a water point
+                </option>
+                {% for water_point in active_water_points %}
+                <option value="{{ water_point.pk }}"{% if water_point.pk == selected_water_point_id %} selected{% endif %}>
+                    {{ water_point.name }}
+                </option>
+                {% endfor %}
+            </select>
+            <p id="water-point-help" class="form-help">
+                Only active water points are listed.
+            </p>
+            <p
+                id="water-point-error"
+                class="form-error"
+                data-error-for="water_point"
+                role="alert"
+                hidden
+            ></p>
+        </div>
+
+        <div class="form-field">
+            <label for="id_category">Category</label>
+            <select
+                id="id_category"
+                name="category"
+                required
+                aria-describedby="category-help category-error"
+            >
+                <option value="" selected disabled>Choose a category</option>
+                {% for value, label in categories %}
+                <option value="{{ value }}">{{ label }}</option>
+                {% endfor %}
+            </select>
+            <p id="category-help" class="form-help">
+                Choose the category that best describes the fault.
+            </p>
+            <p
+                id="category-error"
+                class="form-error"
+                data-error-for="category"
+                role="alert"
+                hidden
+            ></p>
+        </div>
+
+        <div class="form-field">
+            <label for="id_description">Description</label>
+            <textarea
+                id="id_description"
+                name="description"
+                rows="5"
+                required
+                aria-describedby="description-help description-error"
+            ></textarea>
+            <p id="description-help" class="form-help">
+                Describe what is wrong and when you noticed it.
+            </p>
+            <p
+                id="description-error"
+                class="form-error"
+                data-error-for="description"
+                role="alert"
+                hidden
+            ></p>
+        </div>
+
+        <div class="form-field">
+            <label for="id_photo">Photo (optional)</label>
+            <input
+                id="id_photo"
+                name="photo"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                aria-describedby="photo-help photo-error"
+            >
+            <p id="photo-help" class="form-help">
+                JPEG, PNG or WebP, up to 5 MB and 24 megapixels.
+            </p>
+            <p
+                id="photo-error"
+                class="form-error"
+                data-error-for="photo"
+                role="alert"
+                hidden
+            ></p>
+        </div>
+
+        <div class="form-field">
+            <label for="id_reporter_phone">Phone number</label>
+            <input
+                id="id_reporter_phone"
+                name="reporter_phone"
+                type="tel"
+                inputmode="tel"
+                autocomplete="tel"
+                maxlength="20"
+                required
+                aria-describedby="reporter-phone-help reporter-phone-error"
+            >
+            <p id="reporter-phone-help" class="form-help">
+                Use a Kenyan mobile number such as 0712345678 or +254712345678.
+                You will need the same number to track the report.
+            </p>
+            <p
+                id="reporter-phone-error"
+                class="form-error"
+                data-error-for="reporter_phone"
+                role="alert"
+                hidden
+            ></p>
+        </div>
+
+        <div class="report-form__actions">
+            <button id="report-submit" class="button" type="submit">
+                Submit report
+            </button>
+            <a class="button button--secondary" href="{% url 'map' %}">Cancel</a>
+        </div>
+
+        <div class="report-form__status">
+            <p
+                id="report-form-status"
+                class="report-status"
+                role="status"
+                aria-live="polite"
+            ></p>
+            <button
+                id="report-retry"
+                class="button button--secondary"
+                type="button"
+                hidden
+            >
+                Try again
+            </button>
+        </div>
+    </form>
+    {% else %}
+    <div class="report-empty">
+        <p>No active water points are available to report right now.</p>
+        <a class="button button--secondary" href="{% url 'map' %}">Back to map</a>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/report-form.js' %}"></script>
+{% endblock %}

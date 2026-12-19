@@ -131,9 +131,13 @@ class WaterPointDetailViewTests(TestCase):
             response,
             f'/map/?water_point={self.working_point.pk}',
         )
-        self.assertContains(response, "Report a fault (coming soon)")
-        self.assertContains(response, "button--disabled")
-        self.assertContains(response, "Fault reporting will be available")
+        self.assertContains(
+            response,
+            f'/reports/new/?water_point={self.working_point.pk}',
+        )
+        self.assertContains(response, "Report a fault")
+        self.assertNotContains(response, "coming soon")
+        self.assertNotContains(response, "button--disabled")
 
     def test_active_water_point_photo_is_displayed(self):
         self.working_point.photo = self.make_photo()

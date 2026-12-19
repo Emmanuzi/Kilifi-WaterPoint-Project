@@ -48,16 +48,10 @@
             class="button button--secondary"
             href="{% url 'map' %}?water_point={{ water_point.pk }}"
         >View on map</a>
-        <button
-            class="button button--disabled"
-            type="button"
-            disabled
-            aria-disabled="true"
-            data-report-water-point="{{ water_point.pk }}"
-        >Report a fault (coming soon)</button>
+        <a
+            class="button"
+            href="{% url 'report-create' %}?water_point={{ water_point.pk }}"
+        >Report a fault</a>
     </div>
-    <p class="report-note">
-        Fault reporting will be available once the report form is added.
-    </p>
 </article>
 {% endblock %}
