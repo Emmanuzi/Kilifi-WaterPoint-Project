@@ -95,7 +95,7 @@
           <mxGeometry x="174" y="160" width="106" height="22" as="geometry" />
         </mxCell>
         <mxCell id="wp" value="waterpoints_waterpoint" style="swimlane;html=1;fontStyle=1;startSize=28;horizontal=1;collapsible=0;fillColor=#E1F5EE;strokeColor=#0F6E56;fontColor=#085041;swimlaneFillColor=#FFFFFF;fontSize=12;" vertex="1" parent="1">
-          <mxGeometry x="780" y="60" width="280" height="226" as="geometry" />
+          <mxGeometry x="780" y="60" width="280" height="248" as="geometry" />
         </mxCell>
         <mxCell id="wp_m0" value="&lt;b&gt;&lt;font color='#0F6E56'&gt;PK&lt;/font&gt;&lt;/b&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=10;" vertex="1" parent="wp">
           <mxGeometry x="0" y="28" width="44" height="22" as="geometry" />
@@ -177,6 +177,15 @@
         </mxCell>
         <mxCell id="wp_t8" value="&lt;font color='#888780'&gt;datetime(6)&lt;/font&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=right;verticalAlign=middle;spacingRight=6;fontSize=11;" vertex="1" parent="wp">
           <mxGeometry x="174" y="204" width="106" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="wp_m9" value="" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;fontSize=10;" vertex="1" parent="wp">
+          <mxGeometry x="0" y="226" width="44" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="wp_n9" value="photo" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=2;fontSize=12;" vertex="1" parent="wp">
+          <mxGeometry x="44" y="226" width="130" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="wp_t9" value="&lt;font color='#888780'&gt;varchar(255)&lt;/font&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=right;verticalAlign=middle;spacingRight=6;fontSize=11;" vertex="1" parent="wp">
+          <mxGeometry x="174" y="226" width="106" height="22" as="geometry" />
         </mxCell>
         <mxCell id="report" value="reports_report" style="swimlane;html=1;fontStyle=1;startSize=28;horizontal=1;collapsible=0;fillColor=#EEEDFE;strokeColor=#534AB7;fontColor=#26215C;swimlaneFillColor=#FFFFFF;fontSize=12;" vertex="1" parent="1">
           <mxGeometry x="780" y="400" width="280" height="270" as="geometry" />

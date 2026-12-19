@@ -340,7 +340,7 @@ A teammate must review the diff and test results before merging.
 
 ## 14. Data protection
 
-The application stores reporter phone numbers and may store fault photos. Collect only what the prototype needs, restrict staff access, avoid exposing phone numbers on public pages and handle data in line with Kenya's Data Protection Act, 2019.
+The application stores reporter phone numbers and may store water point and fault photos. Collect only what the prototype needs, restrict staff access, avoid exposing phone numbers on public pages and handle data in line with Kenya's Data Protection Act, 2019.
 
 ## 15. Team and academic context
 
