@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from apps.waterpoints.models import Ward, WaterPoint
 
-from .models import Report, ReportUpdate
+from .models import Assignment, Report, ReportUpdate
 
 User = get_user_model()
 
@@ -363,3 +363,147 @@ class ReportUpdateModelTests(TestCase):
         self.assertTrue(note_field.blank)
         self.assertTrue(created_at_field.auto_now_add)
         self.assertEqual(ReportUpdate._meta.ordering, ["created_at"])
+
+
+class AssignmentModelTests(TestCase):
+    """Cover the Assignment model relations, ordering and deletion behaviour."""
+
+    password = "Zx9-quiet-harbor-42"
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.ward = Ward.objects.create(name="Kibarani")
+        cls.water_point = WaterPoint.objects.create(
+            name="Misufini Borehole",
+            ward=cls.ward,
+            latitude=Decimal("-3.600000"),
+            longitude=Decimal("39.800000"),
+        )
+        cls.report = Report.objects.create(
+            reference="KWP-ASSIGNED",
+            water_point=cls.water_point,
+            category=Report.Category.NO_WATER,
+            description="No water from the borehole since morning.",
+            reporter_phone="0712345678",
+        )
+        cls.technician = User.objects.create_user(
+            username="assignment-technician",
+            password=cls.password,
+            role=User.Role.TECHNICIAN,
+        )
+        cls.admin = User.objects.create_user(
+            username="assignment-admin",
+            password=cls.password,
+            role=User.Role.ADMINISTRATOR,
+        )
+
+    def make_assignment(self, **overrides):
+        data = {
+            "report": self.report,
+            "technician": self.technician,
+            "assigned_by": self.admin,
+        }
+        data.update(overrides)
+        return Assignment(**data)
+
+    def create_assignment(self, **overrides):
+        assignment = self.make_assignment(**overrides)
+        assignment.save()
+        return assignment
+
+    def test_relations(self):
+        assignment = self.create_assignment()
+
+        self.assertEqual(assignment.report, self.report)
+        self.assertEqual(assignment.technician, self.technician)
+        self.assertEqual(assignment.assigned_by, self.admin)
+        self.assertEqual(list(self.report.assignments.all()), [assignment])
+        self.assertEqual(list(self.technician.assignments.all()), [assignment])
+        self.assertEqual(list(self.admin.assignments_made.all()), [assignment])
+
+    def test_assigned_at_is_set(self):
+        assignment = self.create_assignment()
+
+        self.assertIsNotNone(assignment.assigned_at)
+
+    def test_multiple_assignments_are_preserved(self):
+        first = self.create_assignment()
+        second = self.create_assignment()
+
+        self.assertEqual(self.report.assignments.count(), 2)
+        self.assertEqual(
+            set(self.report.assignments.values_list("pk", flat=True)),
+            {first.pk, second.pk},
+        )
+
+    def test_ordering_is_newest_first(self):
+        first = self.create_assignment()
+        second = self.create_assignment()
+        now = timezone.now()
+        Assignment.objects.filter(pk=first.pk).update(
+            assigned_at=now - timedelta(days=1)
+        )
+        Assignment.objects.filter(pk=second.pk).update(assigned_at=now)
+
+        self.assertEqual(list(self.report.assignments.all()), [second, first])
+
+    def test_ordering_uses_id_when_timestamps_tie(self):
+        first = self.create_assignment()
+        second = self.create_assignment()
+        now = timezone.now()
+        Assignment.objects.filter(pk__in=[first.pk, second.pk]).update(
+            assigned_at=now
+        )
+
+        self.assertEqual(list(self.report.assignments.all()), [second, first])
+
+    def test_deleting_technician_is_protected(self):
+        self.create_assignment()
+
+        with self.assertRaises(ProtectedError):
+            self.technician.delete()
+
+    def test_deleting_assigned_by_is_protected(self):
+        self.create_assignment()
+
+        with self.assertRaises(ProtectedError):
+            self.admin.delete()
+
+    def test_deleting_report_cascades_assignments(self):
+        assignment = self.create_assignment()
+
+        self.report.delete()
+
+        self.assertFalse(Assignment.objects.filter(pk=assignment.pk).exists())
+
+    def test_no_status_or_completed_at_fields(self):
+        field_names = {field.name for field in Assignment._meta.get_fields()}
+
+        for field_name in ("status", "completed_at"):
+            with self.subTest(field_name=field_name):
+                self.assertNotIn(field_name, field_names)
+
+    def test_str_contains_reference_and_technician(self):
+        assignment = self.make_assignment()
+
+        self.assertIn(self.report.reference, str(assignment))
+        self.assertIn(self.technician.username, str(assignment))
+
+    def test_field_configuration(self):
+        report_field = Assignment._meta.get_field("report")
+        technician_field = Assignment._meta.get_field("technician")
+        assigned_by_field = Assignment._meta.get_field("assigned_by")
+        assigned_at_field = Assignment._meta.get_field("assigned_at")
+
+        self.assertIs(report_field.remote_field.on_delete, models.CASCADE)
+        self.assertEqual(report_field.remote_field.related_name, "assignments")
+        self.assertIs(technician_field.remote_field.on_delete, models.PROTECT)
+        self.assertEqual(
+            technician_field.remote_field.related_name, "assignments"
+        )
+        self.assertIs(assigned_by_field.remote_field.on_delete, models.PROTECT)
+        self.assertEqual(
+            assigned_by_field.remote_field.related_name, "assignments_made"
+        )
+        self.assertTrue(assigned_at_field.auto_now_add)
+        self.assertEqual(Assignment._meta.ordering, ["-assigned_at", "-id"])

@@ -94,3 +94,28 @@ class ReportUpdate(models.Model):
             f"{self.report.reference}: "
             f"{self.from_status or 'new'} -> {self.to_status}"
         )
+
+
+class Assignment(models.Model):
+    """A technician assignment record for a report."""
+
+    report = models.ForeignKey(
+        Report, on_delete=models.CASCADE, related_name="assignments"
+    )
+    technician = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="assignments",
+    )
+    assigned_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="assignments_made",
+    )
+    assigned_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-assigned_at", "-id"]
+
+    def __str__(self):
+        return f"{self.report.reference} -> {self.technician.username}"
