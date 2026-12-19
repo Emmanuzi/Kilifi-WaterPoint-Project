@@ -279,6 +279,8 @@ Manual geolocation checks on `/map/`:
 - **Denied:** choose **Block** in the permission prompt → an explanatory denied message appears and the base map remains usable.
 - **Unavailable/unsupported/timeout:** disable location services, use a browser without geolocation, or let the request time out → an explanatory message appears without breaking the map. If the nearby API fails, use the **Try again** action in the results panel.
 
+Residents can submit a fault report without logging in via `POST /api/reports/` using JSON or multipart form data. Required fields are `water_point` (active water point ID), `category` (`no_water`, `broken_pump`, `contaminated` or `other`), `description` and `reporter_phone`; `photo` is optional. A `201` response returns `reference`, `status`, `category`, `water_point` (`id` and `name`) and `created_at`. Reporter phone numbers are never returned by the API.
+
 ## 10. Environment configuration
 
 The `.env.example` file should document every required variable. Expected configuration includes:
