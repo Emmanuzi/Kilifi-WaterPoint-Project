@@ -469,6 +469,122 @@ h2 {
     font-size: 0.9rem;
 }
 
+.report-page {
+    max-width: 40rem;
+}
+
+.report-page__header {
+    margin-bottom: 1rem;
+}
+
+.report-page__header h1 {
+    margin: 0 0 0.35rem;
+}
+
+.report-page__intro {
+    margin: 0;
+    color: var(--color-muted);
+}
+
+.report-form,
+.report-empty {
+    padding: 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+}
+
+.report-form {
+    display: grid;
+    gap: 1.1rem;
+}
+
+.form-field {
+    display: grid;
+    gap: 0.35rem;
+}
+
+.form-field label {
+    font-weight: 700;
+}
+
+.form-field input,
+.form-field select,
+.form-field textarea {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.55rem 0.65rem;
+    border: 1px solid #9fb2a7;
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    color: var(--color-text);
+    font: inherit;
+}
+
+.form-field textarea {
+    min-height: 8rem;
+    resize: vertical;
+}
+
+.form-field input[type="file"] {
+    padding: 0.4rem;
+}
+
+.form-field input:focus-visible,
+.form-field select:focus-visible,
+.form-field textarea:focus-visible {
+    outline: 3px solid #f4b942;
+    outline-offset: 2px;
+}
+
+.form-help {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 0.9rem;
+}
+
+.form-error {
+    margin: 0;
+    color: var(--color-faulty);
+    font-size: 0.9rem;
+    font-weight: 600;
+}
+
+.report-form__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.report-form__status {
+    min-height: 1.5rem;
+}
+
+.report-status {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 0.95rem;
+}
+
+.report-status--error {
+    color: var(--color-faulty);
+    font-weight: 600;
+}
+
+.report-status--success {
+    color: var(--color-primary-dark);
+    font-weight: 600;
+}
+
+#report-retry {
+    margin-top: 0.5rem;
+}
+
+.report-empty p {
+    margin: 0 0 0.75rem;
+    color: var(--color-muted);
+}
+
 @media (min-width: 640px) {
     .site-header {
         padding: 0.9rem 1.5rem;
@@ -480,5 +596,10 @@ h2 {
 
     .waterpoint-detail__facts {
         grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .report-form,
+    .report-empty {
+        padding: 1.5rem;
     }
 }

@@ -281,6 +281,8 @@ Manual geolocation checks on `/map/`:
 
 Residents can submit a fault report without logging in via `POST /api/reports/` using JSON or multipart form data. Required fields are `water_point` (active water point ID), `category` (`no_water`, `broken_pump`, `contaminated` or `other`), `description` and `reporter_phone`; `photo` is optional. A `201` response returns `reference`, `status`, `category`, `water_point` (`id` and `name`) and `created_at`. Reporter phone numbers are never returned by the API.
 
+The public report form is available at `/reports/new/`. It lists active water points, can prefill the water point from `?water_point=<id>`, and submits through JavaScript to the API above. Water point detail pages link directly to the prefilled form.
+
 ## 10. Environment configuration
 
 The `.env.example` file should document every required variable. Expected configuration includes:
