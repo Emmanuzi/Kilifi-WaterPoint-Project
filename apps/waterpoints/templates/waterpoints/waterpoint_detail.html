@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}{{ water_point.name }} | Kilifi WaterPoint{% endblock %}
+
+{% block content %}
+<article class="waterpoint-detail">
+    <a class="back-link" href="{% url 'map' %}">&larr; Back to map</a>
+
+    <header class="waterpoint-detail__header">
+        <h1>{{ water_point.name }}</h1>
+        <p class="waterpoint-detail__ward">{{ water_point.ward.name }}</p>
+        <p>
+            <span class="status-badge status-badge--{{ water_point.status }}">
+                {{ water_point.get_status_display }}
+            </span>
+        </p>
+    </header>
+
+    <div class="waterpoint-detail__photo">
+        {% if water_point.photo %}
+            <img
+                src="{{ water_point.photo.url }}"
+                alt="Photo of {{ water_point.name }}"
+                loading="lazy"
+            >
+        {% else %}
+            <p class="photo-placeholder">No photo is available for this water point yet.</p>
+        {% endif %}
+    </div>
+
+    <dl class="waterpoint-detail__facts">
+        <div>
+            <dt>Ward</dt>
+            <dd>{{ water_point.ward.name }}</dd>
+        </div>
+        <div>
+            <dt>Status</dt>
+            <dd>{{ water_point.get_status_display }}</dd>
+        </div>
+        <div>
+            <dt>Coordinates</dt>
+            <dd>{{ water_point.latitude }}, {{ water_point.longitude }}</dd>
+        </div>
+    </dl>
+
+    <a
+        class="button"
+        href="/reports/new/?water_point={{ water_point.pk }}"
+        data-report-water-point="{{ water_point.pk }}"
+    >Report a fault</a>
+</article>
+{% endblock %}

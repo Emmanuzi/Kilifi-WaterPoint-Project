@@ -250,7 +250,20 @@ python manage.py createsuperuser
 
 ### 9.7 Load sample data
 
-Once the seed command has been implemented, use the command documented by the team. The command must be safe to run more than once and must not create duplicate seed records.
+Load the repeatable demo dataset (Kibarani ward, six Misufini demo water points and two demo staff accounts):
+
+```bash
+python manage.py seed_demo_data
+```
+
+The command is safe to run more than once: it creates no duplicates and does not delete unrelated records. It creates:
+
+- `demo_admin` — administrator
+- `demo_technician` — technician
+
+Default local demo passwords are `DemoAdminPass123!` and `DemoTechPass123!`. Override them with `--admin-password` / `--technician-password` or the `DEMO_ADMIN_PASSWORD` / `DEMO_TECHNICIAN_PASSWORD` environment variables. These credentials are for local development and demos only; never use them for a real deployment.
+
+The mock data includes active working and faulty points plus one inactive point so public filtering can be checked. Real pilot data is imported separately later (see PRD FR-12).
 
 ### 9.8 Start the server
 
@@ -258,7 +271,7 @@ Once the seed command has been implemented, use the command documented by the te
 python manage.py runserver
 ```
 
-Open the local development URL printed by Django.
+Open the local development URL printed by Django. The public water point map is at `/map/` and loads active water points from `/api/waterpoints/`.
 
 ## 10. Environment configuration
 

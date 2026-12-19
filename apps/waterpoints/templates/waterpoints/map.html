@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Water point map | Kilifi WaterPoint{% endblock %}
+
+{% block extra_head %}
+<link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+>
+{% endblock %}
+
+{% block content %}
+<section class="map-page" aria-labelledby="map-heading">
+    <div class="map-page__header">
+        <h1 id="map-heading">Water point map</h1>
+        <p class="map-page__intro">
+            Active water points in Misufini, Kibarani Ward. Tap or click a marker for details.
+        </p>
+    </div>
+
+    <p id="map-status" class="map-status" role="status" aria-live="polite">Loading water points…</p>
+
+    <div
+        id="map"
+        class="map"
+        role="application"
+        aria-label="Map of active water points in Misufini, Kibarani Ward"
+        data-waterpoints-url="{% url 'api-waterpoint-list' %}"
+        data-detail-url-template="{% url 'waterpoint-detail' 0 %}"
+    ></div>
+
+    <noscript>
+        <p class="map-status map-status--error">
+            JavaScript is required to view the interactive water point map.
+        </p>
+    </noscript>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+></script>
+<script src="{% static 'js/map.js' %}"></script>
+{% endblock %}
