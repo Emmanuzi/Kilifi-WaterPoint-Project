@@ -30,6 +30,12 @@ class MapPageTests(SimpleTestCase):
         self.assertContains(response, "map-legend__marker--working")
         self.assertContains(response, "map-legend__marker--faulty")
         self.assertContains(response, 'id="map-retry"')
+        self.assertContains(response, 'id="near-me-button"')
+        self.assertContains(response, 'id="nearby-panel"')
+        self.assertContains(response, 'id="nearby-status"')
+        self.assertContains(response, 'id="nearby-retry"')
+        self.assertContains(response, 'id="nearby-results"')
+        self.assertContains(response, 'data-nearby-url="/api/waterpoints/nearby/"')
         self.assertEqual(
             response["Referrer-Policy"], "strict-origin-when-cross-origin"
         )
@@ -57,6 +63,14 @@ class MapPageTests(SimpleTestCase):
         self.assertIn("map-retry", script)
         self.assertIn("water_point", script)
         self.assertIn("focusMarker", script)
+        self.assertIn("navigator.geolocation.getCurrentPosition", script)
+        self.assertIn("nearbyUrl", script)
+        self.assertIn("nearby-retry", script)
+        self.assertIn("Your location", script)
+        self.assertIn("formatDistance", script)
+        self.assertIn("Location access was denied", script)
+        self.assertIn("Finding your location timed out", script)
+        self.assertIn("renderNearbyResults", script)
 
 
 class WaterPointDetailViewTests(TestCase):
