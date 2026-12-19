@@ -3,6 +3,7 @@ from django.db import models
 
 from apps.accounts.models import KENYAN_PHONE_VALIDATOR
 from apps.waterpoints.models import WaterPoint
+from apps.waterpoints.validators import validate_photo
 
 
 class Report(models.Model):
@@ -33,6 +34,7 @@ class Report(models.Model):
         upload_to="report_photos/%Y/%m/",
         max_length=255,
         blank=True,
+        validators=[validate_photo],
     )
     reporter_phone = models.CharField(
         max_length=20,

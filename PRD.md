@@ -338,6 +338,7 @@ The following product decisions have been approved by the team and are part of t
 | Water point status policy | FR-08 is approved and must be implemented as written |
 | Water point visibility | A water point has an `is_active` flag. Inactive water points are hidden from the public map, nearby search and public detail pages, and reject new reports, while their reports, assignments and status history are preserved and remain visible to staff. Administrators control the flag. |
 | Water point photo | A water point may have one optional photo stored as `photo`. It is shown on the public detail page when present, managed by administrators, and imported from pilot data when available. Uploads are validated server-side (content, type and size); filenames and client MIME types are never trusted. |
+| Photo upload limits | Water point and report photos must be at most 5 MB, in JPEG, PNG or WebP format, and at most 24 megapixels. Uploads are validated by content, not filename or client MIME type. |
 | Advisory behaviour | Ward-level Kibarani notices; explicit active/inactive state; administrator controls deactivation; no automatic expiry |
 | Advisory and SMS relationship | Advisories must work on the website without SMS; outbound SMS is optional |
 | Reassignment | Preserve assignment history; no reassignment after work starts in MVP |
@@ -346,7 +347,6 @@ The following product decisions have been approved by the team and are part of t
 The following implementation details still need to be selected and documented during development:
 
 - Nearby search result limit and distance unit.
-- Maximum photo size and allowed image formats.
 - Who is responsible for collecting and verifying the Misufini water point dataset.
 - Final demonstration requirements and deadline from the lecturer/team.
 
