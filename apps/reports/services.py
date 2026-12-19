@@ -18,6 +18,9 @@ REFERENCE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 REFERENCE_LENGTH = 8
 REFERENCE_MAX_ATTEMPTS = 5
 REFERENCE_ERROR = "Could not create a unique report reference. Please try again."
+REPORT_REFERENCE_RE = re.compile(
+    rf"^{re.escape(REFERENCE_PREFIX)}[{REFERENCE_ALPHABET}]{{{REFERENCE_LENGTH}}}$"
+)
 
 
 def normalize_kenyan_phone(value):

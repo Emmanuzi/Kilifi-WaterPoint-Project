@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+
+{% block title %}Report received | Kilifi WaterPoint{% endblock %}
+
+{% block content %}
+<section class="report-page report-confirmation" aria-labelledby="confirmation-heading">
+    <div class="confirmation-card">
+        <p class="confirmation-eyebrow">Report received</p>
+        <h1 id="confirmation-heading">Thank you for reporting this fault</h1>
+        <p class="report-page__intro">
+            Your report has been received and will be reviewed by the water point team.
+        </p>
+
+        <div class="reference-panel">
+            <p class="reference-panel__label">Your report reference</p>
+            <p class="reference-panel__value" data-report-reference>{{ reference }}</p>
+        </div>
+
+        <h2>Keep your reference safe</h2>
+        <p>
+            You will need this reference and the phone number you used to track your report.
+        </p>
+
+        <h2>What happens next?</h2>
+        <ol class="confirmation-steps">
+            <li>The team reviews your report.</li>
+            <li>If needed, a technician is assigned to repair the fault.</li>
+            <li>You can check progress once report tracking is available.</li>
+        </ol>
+
+        <p class="report-status">
+            Report tracking will be available soon.
+        </p>
+
+        <div class="report-form__actions">
+            <a class="button" href="{% url 'map' %}">Back to map</a>
+            <a class="button button--secondary" href="{% url 'home' %}">Go to home page</a>
+        </div>
+
+        <p class="report-note">
+            Want to report another fault?
+            <a href="{% url 'report-create' %}">Submit another report</a>.
+        </p>
+    </div>
+</section>
+{% endblock %}

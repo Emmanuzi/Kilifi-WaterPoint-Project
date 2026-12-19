@@ -223,3 +223,96 @@ class EmptyReportFormPageTests(TestCase):
         self.assertNotContains(response, 'id="report-form"')
         self.assertNotContains(response, "Inactive Borehole")
         self.assertContains(response, 'href="/map/"')
+
+
+class ReportConfirmationPageTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.ward = Ward.objects.create(name="Kibarani")
+        cls.water_point = WaterPoint.objects.create(
+            name="Misufini Borehole",
+            ward=cls.ward,
+            latitude=Decimal("-3.604800"),
+            longitude=Decimal("39.846200"),
+            is_active=True,
+        )
+        cls.report = Report.objects.create(
+            reference="KWP-ABCDEFGH",
+            water_point=cls.water_point,
+            category=Report.Category.NO_WATER,
+            description="Private details about the fault.",
+            reporter_phone="+254712345678",
+        )
+
+    def test_confirmation_url(self):
+        self.assertEqual(
+            reverse("report-confirmation", args=[self.report.reference]),
+            f"/reports/submitted/{self.report.reference}/",
+        )
+
+    def test_valid_reference_renders_public_confirmation_page(self):
+        response = self.client.get(
+            reverse("report-confirmation", args=[self.report.reference])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "reports/report_confirmation.html")
+        self.assertContains(response, "Report received")
+        self.assertContains(response, "Thank you for reporting this fault")
+        self.assertContains(response, "Your report reference")
+        self.assertContains(response, self.report.reference)
+        self.assertContains(
+            response,
+            f'data-report-reference>{self.report.reference}</p>',
+        )
+        self.assertContains(response, "Keep your reference safe")
+        self.assertContains(response, "phone number you used")
+        self.assertContains(response, "What happens next")
+        self.assertContains(response, "Report tracking will be available soon")
+        self.assertContains(response, 'href="/map/"')
+        self.assertContains(response, 'href="/"')
+        self.assertContains(response, "Submit another report")
+
+    def test_malformed_references_return_404(self):
+        malformed_references = (
+            "KWP-ABCDEFG",
+            "KWP-ABCDEFGHI",
+            "kwp-ABCDEFGH",
+            "ABC-ABCDEFGH",
+            "KWP-ABCDEFG0",
+            "KWP-ABCDEFGI",
+            "KWP-ABCDEFG1",
+            "KWP-ABCDE-GH",
+        )
+
+        for reference in malformed_references:
+            with self.subTest(reference=reference):
+                response = self.client.get(
+                    reverse("report-confirmation", args=[reference])
+                )
+
+                self.assertEqual(response.status_code, 404)
+
+    def test_confirmation_page_does_not_expose_private_report_data(self):
+        response = self.client.get(
+            reverse("report-confirmation", args=[self.report.reference])
+        )
+
+        self.assertNotContains(response, self.report.reporter_phone)
+        self.assertNotContains(response, "0712345678")
+        self.assertNotContains(response, self.report.description)
+        self.assertNotContains(response, "Private details about the fault")
+        self.assertNotContains(response, "reporter_phone")
+        self.assertNotContains(response, "status history")
+        self.assertNotIn("report", response.context)
+        self.assertEqual(response.context["reference"], self.report.reference)
+
+    def test_confirmation_styles_are_present(self):
+        css = (settings.BASE_DIR / "static" / "css" / "main.css").read_text()
+
+        self.assertIn(".confirmation-card", css)
+        self.assertIn(".confirmation-eyebrow", css)
+        self.assertIn(".reference-panel", css)
+        self.assertIn(".reference-panel__value", css)
+        self.assertIn(".confirmation-steps", css)
+        self.assertIn("clamp(", css)
