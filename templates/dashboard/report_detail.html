@@ -16,6 +16,40 @@
         <span class="report-status-badge report-status-badge--{{ report.status }}">{{ report.get_status_display }}</span>
     </div>
 
+    {% if report.status == "reported" %}
+    <section class="report-detail__section report-actions" aria-labelledby="report-actions-heading">
+        <h2 id="report-actions-heading">Actions</h2>
+        <div class="report-actions__grid">
+            <form class="report-action" method="post" action="{% url 'admin-report-verify' report.reference %}">
+                {% csrf_token %}
+                <p class="report-action__intro">
+                    Confirm this report is valid so it can be assigned to a technician.
+                </p>
+                <button class="button" type="submit">Verify report</button>
+            </form>
+
+            <form class="report-action report-action--reject" method="post" action="{% url 'admin-report-reject' report.reference %}">
+                {% csrf_token %}
+                {% if reject_form.non_field_errors %}
+                <div class="form-error report-action__errors" role="alert">
+                    {% for error in reject_form.non_field_errors %}
+                    <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                <div class="form-field">
+                    <label for="{{ reject_form.reason.id_for_label }}">{{ reject_form.reason.label }}</label>
+                    {{ reject_form.reason }}
+                    {% for error in reject_form.reason.errors %}
+                    <p class="form-error">{{ error }}</p>
+                    {% endfor %}
+                </div>
+                <button class="button button--danger" type="submit">Reject report</button>
+            </form>
+        </div>
+    </section>
+    {% endif %}
+
     <section class="report-detail__section" aria-labelledby="report-summary-heading">
         <h2 id="report-summary-heading">Report details</h2>
         <dl class="report-detail__facts">

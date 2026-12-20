@@ -5,6 +5,16 @@ from . import views
 urlpatterns = [
     path("reports/", views.report_queue, name="admin-report-queue"),
     path(
+        "reports/<str:reference>/verify/",
+        views.report_verify,
+        name="admin-report-verify",
+    ),
+    path(
+        "reports/<str:reference>/reject/",
+        views.report_reject,
+        name="admin-report-reject",
+    ),
+    path(
         "reports/<str:reference>/",
         views.report_detail,
         name="admin-report-detail",

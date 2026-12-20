@@ -115,6 +115,45 @@ button:focus-visible {
     padding: 1rem;
 }
 
+.site-messages {
+    display: grid;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.site-message {
+    margin: 0;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+    font-weight: 600;
+}
+
+.site-message--success {
+    border-color: #9fd3bf;
+    background: #e5f2ed;
+    color: var(--color-primary-dark);
+}
+
+.site-message--error {
+    border-color: #e3b5af;
+    background: #fdecea;
+    color: var(--color-faulty);
+}
+
+.site-message--warning {
+    border-color: #e6cf94;
+    background: #fdf6e3;
+    color: #7a5b12;
+}
+
+.site-message--info {
+    border-color: #b7c7d8;
+    background: #eef4fa;
+    color: #274b6d;
+}
+
 h1,
 h2 {
     line-height: 1.2;
@@ -147,6 +186,15 @@ h2 {
 .button--secondary:hover,
 .button--secondary:focus-visible {
     background: #e5f2ed;
+}
+
+.button--danger {
+    background: var(--color-faulty);
+}
+
+.button--danger:hover,
+.button--danger:focus-visible {
+    background: #962d22;
 }
 
 .button--disabled,
@@ -715,6 +763,36 @@ a.queue-item__reference:focus-visible {
     font-size: 1.1rem;
 }
 
+.report-actions__grid {
+    display: grid;
+    gap: 1rem;
+}
+
+.report-action {
+    display: grid;
+    gap: 0.75rem;
+    align-content: start;
+    margin: 0;
+}
+
+.report-action__intro {
+    margin: 0;
+    color: var(--color-muted);
+}
+
+.report-action__errors p {
+    margin: 0;
+}
+
+.report-action textarea {
+    min-height: 5rem;
+}
+
+.report-action--reject {
+    padding-top: 1rem;
+    border-top: 1px solid var(--color-border);
+}
+
 .report-detail__facts {
     display: grid;
     gap: 0.6rem 0.9rem;
@@ -1201,5 +1279,16 @@ a.queue-item__reference:focus-visible {
 
     .report-detail__facts {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .report-actions__grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .report-action--reject {
+        padding-top: 0;
+        padding-left: 1rem;
+        border-top: 0;
+        border-left: 1px solid var(--color-border);
     }
 }
