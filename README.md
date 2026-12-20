@@ -293,6 +293,8 @@ Administrators can view the report queue at `/dashboard/reports/` (URL name `adm
 
 Technicians can view their current `assigned` and `in_progress` jobs at `/dashboard/jobs/` (URL name `technician-jobs`). The list is technician-only, includes only reports whose most recent assignment belongs to the signed-in technician, orders newest assignment first and paginates at 20 per page.
 
+Administrators can open a report at `/dashboard/reports/<reference>/` (URL name `admin-report-detail`). The page is administrator-only and shows report data, reporter phone, water point details, photo, rejection reason and chronological status history. Queue references link to this page.
+
 ## 10. Environment configuration
 
 The `.env.example` file should document every required variable. Expected configuration includes:

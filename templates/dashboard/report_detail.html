@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+
+{% block title %}Report {{ report.reference }} | Kilifi WaterPoint{% endblock %}
+
+{% block content %}
+<section class="dashboard-page report-detail" aria-labelledby="report-detail-heading">
+    <a class="back-link" href="{% url 'admin-report-queue' %}">&larr; Back to reports queue</a>
+
+    <div class="dashboard-page__header report-detail__header">
+        <div>
+            <h1 id="report-detail-heading">Report {{ report.reference }}</h1>
+            <p class="dashboard-page__intro">
+                Submitted <time datetime="{{ report.created_at|date:'c' }}">{{ report.created_at|date:"j M Y, H:i" }}</time>
+            </p>
+        </div>
+        <span class="report-status-badge report-status-badge--{{ report.status }}">{{ report.get_status_display }}</span>
+    </div>
+
+    <section class="report-detail__section" aria-labelledby="report-summary-heading">
+        <h2 id="report-summary-heading">Report details</h2>
+        <dl class="report-detail__facts">
+            <div>
+                <dt>Category</dt>
+                <dd>{{ report.get_category_display }}</dd>
+            </div>
+            <div>
+                <dt>Status</dt>
+                <dd>{{ report.get_status_display }}</dd>
+            </div>
+            <div>
+                <dt>Reporter phone</dt>
+                <dd>{{ report.reporter_phone }}</dd>
+            </div>
+            <div>
+                <dt>Submitted</dt>
+                <dd>
+                    <time datetime="{{ report.created_at|date:'c' }}">{{ report.created_at|date:"j M Y, H:i" }}</time>
+                </dd>
+            </div>
+            <div>
+                <dt>Updated</dt>
+                <dd>
+                    <time datetime="{{ report.updated_at|date:'c' }}">{{ report.updated_at|date:"j M Y, H:i" }}</time>
+                </dd>
+            </div>
+        </dl>
+
+        <div class="report-detail__description">
+            <h2>Description</h2>
+            <p>{{ report.description|linebreaksbr }}</p>
+        </div>
+
+        {% if report.rejection_reason %}
+        <div class="report-detail__rejection">
+            <h2>Rejection reason</h2>
+            <p>{{ report.rejection_reason|linebreaksbr }}</p>
+        </div>
+        {% endif %}
+    </section>
+
+    <section class="report-detail__section" aria-labelledby="report-water-point-heading">
+        <h2 id="report-water-point-heading">Water point</h2>
+        <dl class="report-detail__facts">
+            <div>
+                <dt>Name</dt>
+                <dd>{{ report.water_point.name }}</dd>
+            </div>
+            <div>
+                <dt>Ward</dt>
+                <dd>{{ report.water_point.ward.name }}</dd>
+            </div>
+            <div>
+                <dt>Operational status</dt>
+                <dd>
+                    <span class="status-badge status-badge--{{ report.water_point.status }}">
+                        {{ report.water_point.get_status_display }}
+                    </span>
+                </dd>
+            </div>
+            <div>
+                <dt>Coordinates</dt>
+                <dd>{{ report.water_point.latitude }}, {{ report.water_point.longitude }}</dd>
+            </div>
+        </dl>
+
+        {% if report.water_point.is_active %}
+        <p class="report-detail__water-point-link">
+            <a class="button button--secondary" href="{% url 'waterpoint-detail' report.water_point.pk %}">
+                View public water point page
+            </a>
+        </p>
+        {% else %}
+        <p class="report-note">
+            This water point is inactive and hidden from public pages.
+        </p>
+        {% endif %}
+    </section>
+
+    <section class="report-detail__section" aria-labelledby="report-photo-heading">
+        <h2 id="report-photo-heading">Photo</h2>
+        <div class="report-detail__photo">
+            {% if report.photo %}
+            <img
+                src="{{ report.photo.url }}"
+                alt="Photo attached to report {{ report.reference }}"
+                loading="lazy"
+            >
+            {% else %}
+            <p class="photo-placeholder">No photo was attached to this report.</p>
+            {% endif %}
+        </div>
+    </section>
+
+    <section class="report-detail__section" aria-labelledby="report-history-heading">
+        <h2 id="report-history-heading">Status history</h2>
+        <ol class="report-history">
+            {% for update in report.updates.all %}
+            <li class="report-history__item">
+                <p class="report-history__transition">
+                    {% if update.from_status %}
+                    {{ update.get_from_status_display }} &rarr; {{ update.get_to_status_display }}
+                    {% else %}
+                    New &rarr; {{ update.get_to_status_display }}
+                    {% endif %}
+                </p>
+                <p class="report-history__meta">
+                    {% if update.changed_by %}
+                        {{ update.changed_by.get_full_name|default:update.changed_by.username }}
+                    {% elif not update.from_status %}
+                        Resident
+                    {% else %}
+                        System
+                    {% endif %}
+                    &middot;
+                    <time datetime="{{ update.created_at|date:'c' }}">{{ update.created_at|date:"j M Y, H:i" }}</time>
+                </p>
+                {% if update.note %}
+                <p class="report-history__note">{{ update.note|linebreaksbr }}</p>
+                {% endif %}
+            </li>
+            {% empty %}
+            <li class="report-history__empty">No status history is recorded for this report.</li>
+            {% endfor %}
+        </ol>
+    </section>
+</section>
+{% endblock %}
