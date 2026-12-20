@@ -1,8 +1,8 @@
-from django.test import SimpleTestCase
+from django.test import TestCase
 from django.urls import reverse
 
 
-class HomePageSmokeTests(SimpleTestCase):
+class HomePageSmokeTests(TestCase):
     def test_home_page_loads(self):
         response = self.client.get("/")
 

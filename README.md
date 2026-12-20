@@ -125,6 +125,7 @@ Advisories are public notices published by administrators; they are separate fro
 - An advisory is linked to Kibarani Ward and contains a message, creator, publication/creation date and active/inactive state.
 - The message can name Misufini when a notice applies only to that locality.
 - Active advisories for Kibarani Ward appear on the public home page; inactive advisories are hidden from residents.
+- The home page at `/` (URL name `home`) is public and lists active Kibarani Ward advisories newest first, with each message and its publication date. Inactive advisories and advisories for other wards are not shown, creator details and management controls are omitted, and an empty-state message appears when no active Kibarani Ward advisories exist. Public rendering does not depend on SMS.
 - Administrators control deactivation. Automatic expiry is not part of the MVP.
 - Publishing and reading advisories must work without SMS. Outbound SMS broadcast is optional.
 - The application must not independently make water-safety claims; health or water-quality warnings need an authoritative basis.

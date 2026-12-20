@@ -11,4 +11,23 @@
         <a class="button button--secondary" href="{% url 'report-track' %}">Track a report</a>
     </div>
 </section>
+
+<section class="home-advisories" aria-labelledby="home-advisories-heading">
+    <h2 id="home-advisories-heading">Advisories for Kibarani Ward</h2>
+    {% if advisories %}
+    <ul class="home-advisory-list">
+        {% for advisory in advisories %}
+        <li class="home-advisory">
+            <div class="home-advisory__message">{{ advisory.message|linebreaksbr }}</div>
+            <p class="home-advisory__meta">
+                Published
+                <time datetime="{{ advisory.created_at|date:'c' }}">{{ advisory.created_at|date:"j M Y, H:i" }}</time>
+            </p>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="home-advisories__empty">No active advisories for Kibarani Ward right now.</p>
+    {% endif %}
+</section>
 {% endblock %}

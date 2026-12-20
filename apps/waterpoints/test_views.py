@@ -5,14 +5,14 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import SimpleTestCase, TestCase, override_settings
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
 from .models import Ward, WaterPoint
 
 
-class MapPageTests(SimpleTestCase):
+class MapPageTests(TestCase):
     def test_map_page_renders_publicly_with_leaflet_cdn_and_api_hook(self):
         response = self.client.get(reverse("map"))
 
