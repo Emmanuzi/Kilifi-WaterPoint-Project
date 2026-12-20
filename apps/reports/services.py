@@ -6,6 +6,8 @@ import secrets
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
+from apps.waterpoints.models import WaterPoint
+
 from .models import Assignment, Report, ReportUpdate
 
 KENYAN_MOBILE_NUMBER_RE = re.compile(r"^(?:\+254|0)([17]\d{8})$")
@@ -45,6 +47,12 @@ ADMINISTRATOR_TRANSITIONS = {
 TECHNICIAN_TRANSITIONS = {
     (Report.Status.ASSIGNED, Report.Status.IN_PROGRESS),
     (Report.Status.IN_PROGRESS, Report.Status.RESOLVED),
+}
+FAULTY_REPORT_STATUSES = {
+    Report.Status.VERIFIED,
+    Report.Status.ASSIGNED,
+    Report.Status.IN_PROGRESS,
+    Report.Status.RESOLVED,
 }
 TRANSITION_ERROR = "This status change is not allowed."
 REPORT_STATE_ERROR = "Only a saved report can change status."
@@ -151,6 +159,24 @@ def get_report_for_tracking(*, reference, reporter_phone):
     )
 
 
+def reconcile_water_point_status(water_point):
+    """Reconcile a water point's status from all linked reports per FR-08."""
+    if water_point is None or getattr(water_point, "pk", None) is None:
+        raise ValidationError("Only a saved water point can be reconciled.")
+
+    has_fault = Report.objects.filter(
+        water_point=water_point,
+        status__in=FAULTY_REPORT_STATUSES,
+    ).exists()
+    new_status = (
+        WaterPoint.Status.FAULTY if has_fault else WaterPoint.Status.WORKING
+    )
+    if water_point.status != new_status:
+        water_point.status = new_status
+        water_point.save(update_fields=["status", "updated_at"])
+    return water_point
+
+
 def _validate_transition_actor(actor):
     if (
         actor is None
@@ -248,5 +274,10 @@ def transition_report(
             changed_by=actor,
             note=history_note,
         )
+        if (
+            from_status in FAULTY_REPORT_STATUSES
+            or to_status in FAULTY_REPORT_STATUSES
+        ):
+            reconcile_water_point_status(report.water_point)
 
     return report
