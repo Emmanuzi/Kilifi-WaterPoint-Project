@@ -300,8 +300,9 @@ class ReportDetailTests(TestCase):
             )
         self.client.force_login(self.admin)
 
-        # Session, authenticated user, report, history, history actors.
-        with self.assertNumQueries(5):
+        # Session, authenticated user, report, history, history actors,
+        # assignments, active technician choices.
+        with self.assertNumQueries(7):
             response = self.client.get(self.detail_url(report))
 
         self.assertEqual(response.status_code, 200)

@@ -63,6 +63,13 @@ ADMINISTRATOR_ERROR = "Only an administrator can perform this action."
 TECHNICIAN_ERROR = "Only the assigned technician can perform this action."
 REJECTION_REASON_ERROR = "Enter a reason for rejecting the report."
 REPAIR_NOTE_ERROR = "Enter a repair note when resolving a report."
+ASSIGNMENT_REPORT_STATE_ERROR = "Only a saved report can be assigned."
+ASSIGNMENT_STATUS_ERROR = (
+    "Only verified or assigned reports can be assigned to a technician."
+)
+ASSIGNMENT_TECHNICIAN_ERROR = (
+    "Select an active technician with the technician role."
+)
 
 
 def normalize_kenyan_phone(value):
@@ -281,3 +288,51 @@ def transition_report(
             reconcile_water_point_status(report.water_point)
 
     return report
+
+
+def _validate_assignment_technician(technician):
+    if (
+        technician is None
+        or getattr(technician, "pk", None) is None
+        or not getattr(technician, "is_authenticated", False)
+        or not getattr(technician, "is_active", False)
+        or getattr(getattr(technician, "_state", None), "adding", True)
+        or not getattr(technician, "is_technician", False)
+        or getattr(technician, "is_superuser", False)
+    ):
+        raise ValidationError(ASSIGNMENT_TECHNICIAN_ERROR)
+
+
+def assign_report(report, technician, *, assigned_by):
+    """Assign or reassign an active technician to a verified/assigned report."""
+    if (
+        not isinstance(report, Report)
+        or report.pk is None
+        or getattr(report._state, "adding", True)
+    ):
+        raise ValidationError(ASSIGNMENT_REPORT_STATE_ERROR)
+
+    if report.status not in (
+        Report.Status.VERIFIED,
+        Report.Status.ASSIGNED,
+    ):
+        raise ValidationError(ASSIGNMENT_STATUS_ERROR)
+
+    _validate_transition_actor(assigned_by)
+    _require_administrator(assigned_by)
+    _validate_assignment_technician(technician)
+
+    with transaction.atomic():
+        assignment = Assignment.objects.create(
+            report=report,
+            technician=technician,
+            assigned_by=assigned_by,
+        )
+        if report.status == Report.Status.VERIFIED:
+            transition_report(
+                report,
+                Report.Status.ASSIGNED,
+                actor=assigned_by,
+            )
+
+    return assignment

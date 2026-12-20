@@ -297,6 +297,8 @@ Administrators can open a report at `/dashboard/reports/<reference>/` (URL name 
 
 Reports in the `reported` state show Verify and Reject controls on the detail page. Both actions accept `POST` only, are administrator-only and go through the report workflow service: Verify posts to `/dashboard/reports/<reference>/verify/` (URL name `admin-report-verify`) and Reject posts to `/dashboard/reports/<reference>/reject/` (URL name `admin-report-reject`) with a required rejection reason. Successful actions redirect to the report detail page with a message and record status history; invalid form or workflow errors re-render the detail page with a clear error.
 
+Administrators can assign or reassign an active technician on `verified` and `assigned` reports from the detail page via `POST /dashboard/reports/<reference>/assign/` (URL name `admin-report-assign`). The assignment service accepts only an active administrator actor and an active technician account, moves a `verified` report to `assigned` atomically with its first assignment, and lets `assigned` reports be reassigned before work starts while preserving previous assignment history. Reports in other states, including when work has already started, are rejected without partial changes. The detail page shows the current assignment and full assignment history with technician, assigning administrator and timestamp.
+
 ## 10. Environment configuration
 
 The `.env.example` file should document every required variable. Expected configuration includes:
