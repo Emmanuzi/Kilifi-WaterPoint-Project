@@ -20,6 +20,9 @@
             <div class="site-account">
                 {% if user.is_authenticated %}
                 <span class="site-account__name">{{ user.get_full_name|default:user.username }}</span>
+                {% if dashboard_url %}
+                <a class="site-nav__link" href="{{ dashboard_url }}">Dashboard</a>
+                {% endif %}
                 <form class="site-account__logout" method="post" action="{% url 'logout' %}">
                     {% csrf_token %}
                     <button class="site-nav__link site-account__logout-button" type="submit">Logout</button>

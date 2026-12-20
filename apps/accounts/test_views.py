@@ -23,6 +23,11 @@ class StaffAuthenticationTests(TestCase):
             password=cls.password,
             role=User.Role.TECHNICIAN,
         )
+        cls.superuser = User.objects.create_superuser(
+            username="root-admin",
+            email="root-admin@example.com",
+            password=cls.password,
+        )
         cls.inactive_staff = User.objects.create_user(
             username="inactive-staff",
             password=cls.password,
@@ -84,11 +89,12 @@ class StaffAuthenticationTests(TestCase):
                 self.assertNotContains(response, 'name="next"')
                 self.assertNotContains(response, "evil.example")
 
-    def test_login_redirects_to_safe_next_for_both_staff_roles(self):
+    def test_login_redirects_to_safe_next_for_all_staff_roles(self):
         next_url = "/reports/track/?reference=KWP-ABCDEFGH"
         cases = (
             (self.admin, self.password),
             (self.technician, self.password),
+            (self.superuser, self.password),
         )
 
         for user, password in cases:
@@ -111,38 +117,60 @@ class StaffAuthenticationTests(TestCase):
                     str(user.pk),
                 )
 
-    def test_login_without_next_redirects_to_home_fallback(self):
-        response = self.client.post(
-            reverse("login"),
-            {
-                "username": self.admin.username,
-                "password": self.password,
-            },
+    def test_login_without_next_redirects_by_role(self):
+        cases = (
+            (self.admin, self.password, reverse("admin-report-queue")),
+            (self.technician, self.password, reverse("technician-jobs")),
+            (self.superuser, self.password, reverse("admin-report-queue")),
         )
 
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, reverse("home"))
-
-    def test_login_ignores_unsafe_next_and_redirects_home(self):
-        for unsafe_next in (
-            "https://evil.example/phish",
-            "//evil.example/phish",
-        ):
-            with self.subTest(next=unsafe_next):
+        for user, password, expected_url in cases:
+            with self.subTest(username=user.username):
                 self.client.logout()
 
                 response = self.client.post(
                     reverse("login"),
                     {
-                        "username": self.admin.username,
-                        "password": self.password,
-                        "next": unsafe_next,
+                        "username": user.username,
+                        "password": password,
                     },
                 )
 
                 self.assertEqual(response.status_code, 302)
-                self.assertEqual(response.url, reverse("home"))
+                self.assertEqual(response.url, expected_url)
                 self.assertIn("_auth_user_id", self.client.session)
+
+    def test_login_ignores_unsafe_next_and_uses_role_dashboard(self):
+        cases = (
+            (self.admin, self.password, reverse("admin-report-queue")),
+            (self.technician, self.password, reverse("technician-jobs")),
+            (self.superuser, self.password, reverse("admin-report-queue")),
+        )
+
+        for user, password, expected_url in cases:
+            for unsafe_next in (
+                "https://evil.example/phish",
+                "//evil.example/phish",
+                "javascript:alert(1)",
+            ):
+                with self.subTest(
+                    username=user.username,
+                    next=unsafe_next,
+                ):
+                    self.client.logout()
+
+                    response = self.client.post(
+                        reverse("login"),
+                        {
+                            "username": user.username,
+                            "password": password,
+                            "next": unsafe_next,
+                        },
+                    )
+
+                    self.assertEqual(response.status_code, 302)
+                    self.assertEqual(response.url, expected_url)
+                    self.assertIn("_auth_user_id", self.client.session)
 
     def test_invalid_login_shows_one_generic_error_and_no_session(self):
         cases = (
@@ -191,22 +219,57 @@ class StaffAuthenticationTests(TestCase):
         self.assertNotIn("_auth_user_id", self.client.session)
 
     def test_authenticated_user_visiting_login_redirects_away(self):
-        self.client.force_login(self.admin)
-
-        response = self.client.get(reverse("login"))
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, reverse("home"))
-
-        response = self.client.get(reverse("login"), {"next": "/map/"})
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, "/map/")
-
-        response = self.client.get(
-            reverse("login"),
-            {"next": "https://evil.example/"},
+        cases = (
+            (self.admin, reverse("admin-report-queue")),
+            (self.technician, reverse("technician-jobs")),
+            (self.superuser, reverse("admin-report-queue")),
         )
+
+        for user, dashboard_url in cases:
+            with self.subTest(username=user.username):
+                self.client.force_login(user)
+
+                response = self.client.get(reverse("login"))
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(response.url, dashboard_url)
+
+                response = self.client.get(
+                    reverse("login"),
+                    {"next": "/map/"},
+                )
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(response.url, "/map/")
+
+                response = self.client.get(
+                    reverse("login"),
+                    {"next": "https://evil.example/"},
+                )
+                self.assertEqual(response.status_code, 302)
+                self.assertEqual(response.url, dashboard_url)
+
+    def test_protected_dashboard_login_returns_to_original_page(self):
+        queue_url = reverse("admin-report-queue")
+
+        response = self.client.get(queue_url)
         self.assertEqual(response.status_code, 302)
-        self.assertEqual(response.url, reverse("home"))
+        self.assertEqual(
+            response.url,
+            f"{reverse('login')}?next={queue_url}",
+        )
+
+        login_response = self.client.post(
+            reverse("login"),
+            {
+                "username": self.admin.username,
+                "password": self.password,
+                "next": queue_url,
+            },
+        )
+        self.assertEqual(login_response.status_code, 302)
+        self.assertEqual(login_response.url, queue_url)
+
+        queue_response = self.client.get(login_response.url)
+        self.assertEqual(queue_response.status_code, 200)
 
     def test_login_requires_csrf_token(self):
         client = Client(enforce_csrf_checks=True)
@@ -241,6 +304,9 @@ class StaffAuthenticationTests(TestCase):
         self.assertContains(response, 'href="/map/"')
         self.assertContains(response, 'href="/reports/track/"')
         self.assertNotContains(response, "Logout")
+        self.assertNotContains(response, "Dashboard")
+        self.assertNotContains(response, 'href="/dashboard/reports/"')
+        self.assertNotContains(response, 'href="/dashboard/jobs/"')
         self.assertNotContains(response, self.admin.username)
         self.assertNotContains(response, 'href="/accounts/logout/"')
 
@@ -250,6 +316,8 @@ class StaffAuthenticationTests(TestCase):
         response = self.client.get(reverse("home"))
 
         self.assertContains(response, "Amina Juma")
+        self.assertContains(response, 'href="/dashboard/reports/"')
+        self.assertContains(response, ">Dashboard</a>")
         self.assertContains(response, 'action="/accounts/logout/"')
         self.assertContains(response, 'method="post"')
         self.assertContains(response, 'name="csrfmiddlewaretoken"')
@@ -264,8 +332,20 @@ class StaffAuthenticationTests(TestCase):
         response = self.client.get(reverse("map"))
 
         self.assertContains(response, self.technician.username)
+        self.assertContains(response, 'href="/dashboard/jobs/"')
+        self.assertContains(response, ">Dashboard</a>")
+        self.assertNotContains(response, 'href="/dashboard/reports/"')
         self.assertContains(response, "Logout")
         self.assertNotContains(response, "Staff login")
+
+    def test_authenticated_header_shows_admin_dashboard_for_superuser(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(reverse("home"))
+
+        self.assertContains(response, 'href="/dashboard/reports/"')
+        self.assertContains(response, ">Dashboard</a>")
+        self.assertNotContains(response, 'href="/dashboard/jobs/"')
 
     def test_authenticated_header_escapes_display_name(self):
         user = User.objects.create_user(
@@ -297,6 +377,7 @@ class StaffAuthenticationTests(TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, "Staff login")
                 self.assertNotContains(response, "Logout")
+                self.assertNotContains(response, "Dashboard")
 
     def test_logout_post_clears_session_and_redirects_home(self):
         self.client.force_login(self.admin)
@@ -312,6 +393,7 @@ class StaffAuthenticationTests(TestCase):
         self.assertContains(home_response, "Staff login")
         self.assertNotContains(home_response, "Amina Juma")
         self.assertNotContains(home_response, "Logout")
+        self.assertNotContains(home_response, "Dashboard")
 
     def test_logout_get_is_rejected_and_keeps_session(self):
         self.client.force_login(self.admin)
