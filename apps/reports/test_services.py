@@ -798,3 +798,174 @@ class ReportTransitionServiceTests(TestCase):
             )
 
         self.assertEqual(report.status, Report.Status.REPORTED)
+
+    def test_transition_logs_history_row_with_actor_timestamp_and_note(self):
+        report = self.make_report()
+
+        transition_report(
+            report,
+            Report.Status.VERIFIED,
+            actor=self.admin,
+            note="  Checked the pump.  ",
+        )
+
+        update = ReportUpdate.objects.get(report=report)
+        self.assertEqual(update.from_status, Report.Status.REPORTED)
+        self.assertEqual(update.to_status, Report.Status.VERIFIED)
+        self.assertEqual(update.changed_by, self.admin)
+        self.assertEqual(update.note, "Checked the pump.")
+        self.assertIsNotNone(update.created_at)
+        self.assertEqual(ReportUpdate.objects.filter(report=report).count(), 1)
+
+    def test_rejection_copies_trimmed_reason_to_history_note(self):
+        report = self.make_report()
+
+        transition_report(
+            report,
+            Report.Status.REJECTED,
+            actor=self.admin,
+            note="Ignored note",
+            rejection_reason="  Duplicate report  ",
+        )
+
+        report.refresh_from_db()
+        update = ReportUpdate.objects.get(report=report)
+        self.assertEqual(report.rejection_reason, "Duplicate report")
+        self.assertEqual(update.from_status, Report.Status.REPORTED)
+        self.assertEqual(update.to_status, Report.Status.REJECTED)
+        self.assertEqual(update.changed_by, self.admin)
+        self.assertEqual(update.note, "Duplicate report")
+        self.assertIsNotNone(update.created_at)
+
+    def test_resolution_stores_trimmed_repair_note_in_history(self):
+        report = self.make_report(status=Report.Status.IN_PROGRESS)
+        self.assign(report)
+
+        transition_report(
+            report,
+            Report.Status.RESOLVED,
+            actor=self.technician,
+            note="  Replaced the pump seal.  ",
+        )
+
+        update = ReportUpdate.objects.get(report=report)
+        self.assertEqual(update.from_status, Report.Status.IN_PROGRESS)
+        self.assertEqual(update.to_status, Report.Status.RESOLVED)
+        self.assertEqual(update.changed_by, self.technician)
+        self.assertEqual(update.note, "Replaced the pump seal.")
+        self.assertIsNotNone(update.created_at)
+
+    def test_full_lifecycle_appends_ordered_history_after_initial_row(self):
+        report = create_report(
+            water_point=self.water_point,
+            category=Report.Category.NO_WATER,
+            description="No water since morning.",
+            reporter_phone="0712345678",
+        )
+
+        transition_report(
+            report,
+            Report.Status.VERIFIED,
+            actor=self.admin,
+            note="  Verified on site.  ",
+        )
+        transition_report(
+            report,
+            Report.Status.ASSIGNED,
+            actor=self.admin,
+        )
+        self.assign(report, technician=self.technician)
+        transition_report(
+            report,
+            Report.Status.IN_PROGRESS,
+            actor=self.technician,
+            note="  Started work.  ",
+        )
+        transition_report(
+            report,
+            Report.Status.RESOLVED,
+            actor=self.technician,
+            note="  Replaced the seal.  ",
+        )
+        transition_report(
+            report,
+            Report.Status.CLOSED,
+            actor=self.admin,
+            note="  Confirmed working.  ",
+        )
+
+        updates = list(report.updates.all())
+        self.assertEqual(len(updates), 6)
+        self.assertEqual(
+            [
+                (update.from_status, update.to_status)
+                for update in updates
+            ],
+            [
+                ("", Report.Status.REPORTED),
+                (Report.Status.REPORTED, Report.Status.VERIFIED),
+                (Report.Status.VERIFIED, Report.Status.ASSIGNED),
+                (Report.Status.ASSIGNED, Report.Status.IN_PROGRESS),
+                (Report.Status.IN_PROGRESS, Report.Status.RESOLVED),
+                (Report.Status.RESOLVED, Report.Status.CLOSED),
+            ],
+        )
+        self.assertEqual(
+            [update.changed_by_id for update in updates],
+            [
+                None,
+                self.admin.pk,
+                self.admin.pk,
+                self.technician.pk,
+                self.technician.pk,
+                self.admin.pk,
+            ],
+        )
+        self.assertEqual(
+            [update.note for update in updates],
+            [
+                "",
+                "Verified on site.",
+                "",
+                "Started work.",
+                "Replaced the seal.",
+                "Confirmed working.",
+            ],
+        )
+        self.assertTrue(all(update.created_at is not None for update in updates))
+
+    def test_failed_validation_creates_no_history_row(self):
+        report = self.make_report()
+
+        with self.assertRaises(ValidationError):
+            transition_report(
+                report,
+                Report.Status.REJECTED,
+                actor=self.admin,
+                rejection_reason="   ",
+            )
+
+        report.refresh_from_db()
+        self.assertEqual(report.status, Report.Status.REPORTED)
+        self.assertEqual(report.rejection_reason, "")
+        self.assertEqual(ReportUpdate.objects.filter(report=report).count(), 0)
+
+    def test_history_creation_failure_rolls_back_status_and_reason(self):
+        report = self.make_report()
+
+        with patch(
+            "apps.reports.services.ReportUpdate.objects.create",
+            side_effect=RuntimeError("history failed"),
+        ):
+            with self.assertRaises(RuntimeError):
+                transition_report(
+                    report,
+                    Report.Status.REJECTED,
+                    actor=self.admin,
+                    rejection_reason="Duplicate report",
+                )
+
+        report.refresh_from_db()
+        self.assertEqual(report.status, Report.Status.REPORTED)
+        self.assertEqual(report.rejection_reason, "")
+        self.assertEqual(ReportUpdate.objects.filter(report=report).count(), 0)
