@@ -268,7 +268,16 @@ class ReportConfirmationPageTests(TestCase):
         self.assertContains(response, "Keep your reference safe")
         self.assertContains(response, "phone number you used")
         self.assertContains(response, "What happens next")
-        self.assertContains(response, "Report tracking will be available soon")
+        self.assertContains(
+            response,
+            "You can check progress at any time with your reference and phone number.",
+        )
+        self.assertContains(response, "Track your report")
+        self.assertContains(
+            response,
+            f'href="/reports/track/?reference={self.report.reference}"',
+        )
+        self.assertNotContains(response, "Report tracking will be available soon")
         self.assertContains(response, 'href="/map/"')
         self.assertContains(response, 'href="/"')
         self.assertContains(response, "Submit another report")
@@ -316,3 +325,134 @@ class ReportConfirmationPageTests(TestCase):
         self.assertIn(".reference-panel__value", css)
         self.assertIn(".confirmation-steps", css)
         self.assertIn("clamp(", css)
+
+
+class ReportTrackingPageTests(TestCase):
+    def test_track_page_url(self):
+        self.assertEqual(reverse("report-track"), "/reports/track/")
+
+    def test_track_page_renders_publicly_with_form_api_hooks_and_noscript(self):
+        response = self.client.get(reverse("report-track"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "reports/report_track.html")
+        self.assertContains(response, "Track a report")
+        self.assertContains(response, 'id="track-form"')
+        self.assertContains(response, 'data-api-url="/api/reports/track/"')
+        self.assertContains(response, 'action="/api/reports/track/"')
+        self.assertContains(response, 'name="reference"')
+        self.assertContains(response, 'name="reporter_phone"')
+        self.assertContains(response, 'id="id_reference"')
+        self.assertContains(response, 'id="id_reporter_phone"')
+        self.assertContains(response, 'type="tel"')
+        self.assertContains(response, "Report reference")
+        self.assertContains(response, "Phone number")
+        self.assertContains(response, "JavaScript is required to track a report.")
+        self.assertContains(response, "<noscript>")
+        self.assertContains(response, "js/track-report.js")
+        self.assertContains(response, 'id="track-submit"')
+        self.assertContains(response, 'id="track-form-status"')
+        self.assertContains(response, 'id="track-retry"')
+        self.assertContains(response, 'id="track-result"')
+        self.assertContains(response, 'id="track-history"')
+        self.assertContains(response, 'href="/reports/new/"')
+        self.assertContains(response, 'href="/map/"')
+        self.assertContains(response, 'href="/"')
+
+    def test_track_page_marks_required_fields(self):
+        response = self.client.get(reverse("report-track"))
+        content = response.content.decode()
+
+        for field in ("reference", "reporter_phone"):
+            field_pattern = (
+                rf'<input[^>]*name="{field}"[^>]*required'
+                rf'|<input[^>]*required[^>]*name="{field}"'
+            )
+            self.assertRegex(content, field_pattern)
+
+        self.assertIn('for="id_reference"', content)
+        self.assertIn('for="id_reporter_phone"', content)
+
+    def test_track_page_prefills_valid_reference_from_query(self):
+        response = self.client.get(
+            reverse("report-track"),
+            {"reference": "KWP-ABCDEFGH"},
+        )
+
+        self.assertContains(response, 'value="KWP-ABCDEFGH"')
+        self.assertEqual(response.context["prefilled_reference"], "KWP-ABCDEFGH")
+
+    def test_track_page_normalizes_reference_prefill(self):
+        response = self.client.get(
+            reverse("report-track"),
+            {"reference": " kwp-abcdefgh "},
+        )
+
+        self.assertContains(response, 'value="KWP-ABCDEFGH"')
+
+    def test_track_page_ignores_malformed_reference_prefill(self):
+        for value in (
+            "not-a-reference",
+            "KWP-ABCDEFG0",
+            "KWP-ABCDEFG",
+            "",
+        ):
+            with self.subTest(value=value):
+                response = self.client.get(
+                    reverse("report-track"),
+                    {"reference": value},
+                )
+
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(response.context["prefilled_reference"], "")
+                self.assertContains(response, 'value=""')
+                if value:
+                    self.assertNotContains(response, f'value="{value}"')
+
+    def test_track_script_submits_json_and_renders_result_safely(self):
+        script = (
+            settings.BASE_DIR / "static" / "js" / "track-report.js"
+        ).read_text()
+
+        self.assertIn("track-form", script)
+        self.assertIn("track-submit", script)
+        self.assertIn("track-form-status", script)
+        self.assertIn("track-retry", script)
+        self.assertIn("track-result", script)
+        self.assertIn("track-history", script)
+        self.assertIn("/api/reports/track/", script)
+        self.assertIn("JSON.stringify", script)
+        self.assertIn("reference", script)
+        self.assertIn("reporter_phone", script)
+        self.assertIn("textContent", script)
+        self.assertNotIn("innerHTML", script)
+        self.assertIn("response.status === 200", script)
+        self.assertIn("response.status === 400", script)
+        self.assertIn("response.status === 429", script)
+        self.assertIn("No matching report was found", script)
+        self.assertIn("Could not check the report status", script)
+        self.assertIn("Too many tracking attempts", script)
+        self.assertIn("Checking report status", script)
+        self.assertIn("Report received", script)
+        self.assertIn("in_progress", script)
+        self.assertIn("track-status-badge--", script)
+        self.assertIn("reportValidity", script)
+
+    def test_tracking_styles_are_present(self):
+        css = (settings.BASE_DIR / "static" / "css" / "main.css").read_text()
+
+        self.assertIn(".home__actions", css)
+        self.assertIn(".track-result", css)
+        self.assertIn(".track-status-badge", css)
+        self.assertIn(".track-status-badge--in_progress", css)
+        self.assertIn(".track-details", css)
+        self.assertIn(".track-history", css)
+        self.assertIn(".track-history__item", css)
+
+    def test_home_and_navigation_link_to_tracking(self):
+        home_response = self.client.get(reverse("home"))
+
+        self.assertContains(home_response, 'href="/reports/track/"')
+        self.assertContains(home_response, "Track a report")
+        self.assertContains(home_response, 'href="/map/"')
+        self.assertContains(home_response, "Open water point map")

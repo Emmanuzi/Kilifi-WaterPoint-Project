@@ -283,7 +283,9 @@ Residents can submit a fault report without logging in via `POST /api/reports/` 
 
 The public report form is available at `/reports/new/`. It lists active water points, can prefill the water point from `?water_point=<id>`, and submits through JavaScript to the API above. Water point detail pages link directly to the prefilled form.
 
-After a successful submission the resident is redirected to `/reports/submitted/<reference>/`, which confirms receipt, displays the reference to keep and gives next-step guidance without exposing reporter or staff-only data.
+After a successful submission the resident is redirected to `/reports/submitted/<reference>/`, which confirms receipt, displays the reference to keep and links to tracking without exposing reporter or staff-only data.
+
+Residents can track a report at `/reports/track/` using the reference and the same phone number they supplied. The page calls `POST /api/reports/track/` with JSON `{"reference": "KWP-XXXXXXXX", "reporter_phone": "0712345678"}`. A matching request returns `200` with only `reference`, `status`, `category`, `water_point` (`id` and `name`), `created_at`, `updated_at` and ordered `updates` (`from_status`, `to_status`, `created_at`). Invalid or mismatched input returns one generic `400` message. Reporter phone numbers, descriptions, photos, rejection reasons, staff identities and internal notes are never returned. Tracking requests are limited to 10 per minute per client IP and return `429` when exceeded.
 
 ## 10. Environment configuration
 

@@ -23,6 +23,11 @@ REPORT_REFERENCE_RE = re.compile(
 )
 
 
+TRACKING_ERROR = (
+    "No matching report was found. Check the reference and phone number and try again."
+)
+
+
 def normalize_kenyan_phone(value):
     """Return a Kenyan mobile number in canonical E.164 form."""
     if not isinstance(value, str):
@@ -90,3 +95,28 @@ def create_report(
             last_error = exc
 
     raise ValidationError(REFERENCE_ERROR) from last_error
+
+
+def get_report_for_tracking(*, reference, reporter_phone):
+    """Return a report only when reference and normalized phone both match."""
+    if not isinstance(reference, str):
+        return None
+
+    normalized_reference = reference.strip().upper()
+    if REPORT_REFERENCE_RE.fullmatch(normalized_reference) is None:
+        return None
+
+    try:
+        normalized_phone = normalize_kenyan_phone(reporter_phone)
+    except ValidationError:
+        return None
+
+    return (
+        Report.objects.select_related("water_point")
+        .prefetch_related("updates")
+        .filter(
+            reference=normalized_reference,
+            reporter_phone=normalized_phone,
+        )
+        .first()
+    )

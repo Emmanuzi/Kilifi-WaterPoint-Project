@@ -129,6 +129,9 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "rest_framework.authentication.SessionAuthentication",
     ],
+    "DEFAULT_THROTTLE_RATES": {
+        "report_tracking": "10/min",
+    },
 }
 
 # Africa's Talking (sandbox during development).

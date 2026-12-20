@@ -43,3 +43,19 @@ def report_confirmation(request, reference):
         "reports/report_confirmation.html",
         {"reference": reference},
     )
+
+
+def report_track(request):
+    """Render the public report tracking form."""
+    prefilled_reference = ""
+    raw_reference = request.GET.get("reference", "")
+    if isinstance(raw_reference, str):
+        candidate = raw_reference.strip().upper()
+        if REPORT_REFERENCE_RE.fullmatch(candidate) is not None:
+            prefilled_reference = candidate
+
+    return render(
+        request,
+        "reports/report_track.html",
+        {"prefilled_reference": prefilled_reference},
+    )

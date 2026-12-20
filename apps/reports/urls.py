@@ -9,4 +9,5 @@ urlpatterns = [
         views.report_confirmation,
         name="report-confirmation",
     ),
+    path("track/", views.report_track, name="report-track"),
 ]

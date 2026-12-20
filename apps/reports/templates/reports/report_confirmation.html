@@ -25,15 +25,19 @@
         <ol class="confirmation-steps">
             <li>The team reviews your report.</li>
             <li>If needed, a technician is assigned to repair the fault.</li>
-            <li>You can check progress once report tracking is available.</li>
+            <li>You can check progress using your reference and phone number.</li>
         </ol>
 
         <p class="report-status">
-            Report tracking will be available soon.
+            You can check progress at any time with your reference and phone number.
         </p>
 
         <div class="report-form__actions">
-            <a class="button" href="{% url 'map' %}">Back to map</a>
+            <a
+                class="button"
+                href="{% url 'report-track' %}?reference={{ reference|urlencode }}"
+            >Track your report</a>
+            <a class="button button--secondary" href="{% url 'map' %}">Back to map</a>
             <a class="button button--secondary" href="{% url 'home' %}">Go to home page</a>
         </div>
 
