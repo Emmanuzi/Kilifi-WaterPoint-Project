@@ -1,6 +1,6 @@
 from django.core.paginator import Paginator
 from django.db.models import OuterRef, Subquery
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
 
 from apps.accounts.permissions import administrator_required, technician_required
 from apps.reports.models import Assignment, Report
@@ -41,6 +41,24 @@ def report_queue(request):
             "status_filter": status_filter,
             "status_choices": status_choices,
         },
+    )
+
+
+@administrator_required
+def report_detail(request, reference):
+    """Render the administrator detail view for one report."""
+    report = get_object_or_404(
+        Report.objects.select_related(
+            "water_point",
+            "water_point__ward",
+        ).prefetch_related("updates__changed_by"),
+        reference=reference,
+    )
+
+    return render(
+        request,
+        "dashboard/report_detail.html",
+        {"report": report},
     )
 
 

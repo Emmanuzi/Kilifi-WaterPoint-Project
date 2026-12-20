@@ -41,7 +41,7 @@
         {% for report in page_obj %}
         <li class="queue-item">
             <div class="queue-item__header">
-                <span class="queue-item__reference">{{ report.reference }}</span>
+                <a class="queue-item__reference" href="{% url 'admin-report-detail' report.reference %}">{{ report.reference }}</a>
                 <span class="report-status-badge report-status-badge--{{ report.status }}">{{ report.get_status_display }}</span>
             </div>
             <dl class="queue-item__details">
