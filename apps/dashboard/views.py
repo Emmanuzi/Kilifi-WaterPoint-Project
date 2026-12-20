@@ -1,9 +1,15 @@
+from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db.models import OuterRef, Subquery
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 
 from apps.accounts.permissions import administrator_required, technician_required
 from apps.reports.models import Assignment, Report
+from apps.reports.services import REJECTION_REASON_ERROR, transition_report
+
+from .forms import RejectReportForm
 
 REPORTS_PER_PAGE = 20
 JOBS_PER_PAGE = 20
@@ -44,10 +50,8 @@ def report_queue(request):
     )
 
 
-@administrator_required
-def report_detail(request, reference):
-    """Render the administrator detail view for one report."""
-    report = get_object_or_404(
+def _get_report(reference):
+    return get_object_or_404(
         Report.objects.select_related(
             "water_point",
             "water_point__ward",
@@ -55,11 +59,68 @@ def report_detail(request, reference):
         reference=reference,
     )
 
+
+def _render_report_detail(request, report, *, reject_form=None):
+    if reject_form is None:
+        reject_form = RejectReportForm()
     return render(
         request,
         "dashboard/report_detail.html",
-        {"report": report},
+        {
+            "report": report,
+            "reject_form": reject_form,
+        },
     )
+
+
+def _validation_error_message(exc):
+    return " ".join(exc.messages) or "This action could not be completed."
+
+
+@administrator_required
+def report_detail(request, reference):
+    """Render the administrator detail view for one report."""
+    return _render_report_detail(request, _get_report(reference))
+
+
+@administrator_required
+@require_POST
+def report_verify(request, reference):
+    """Verify a reported fault report through the workflow service."""
+    report = _get_report(reference)
+    try:
+        transition_report(report, Report.Status.VERIFIED, actor=request.user)
+    except ValidationError as exc:
+        messages.error(request, _validation_error_message(exc))
+        return _render_report_detail(request, report)
+
+    messages.success(request, f"Report {report.reference} verified.")
+    return redirect("admin-report-detail", reference=report.reference)
+
+
+@administrator_required
+@require_POST
+def report_reject(request, reference):
+    """Reject a reported fault report with a required reason."""
+    report = _get_report(reference)
+    form = RejectReportForm(request.POST)
+    if form.is_valid():
+        try:
+            transition_report(
+                report,
+                Report.Status.REJECTED,
+                actor=request.user,
+                rejection_reason=form.cleaned_data["reason"],
+            )
+        except ValidationError as exc:
+            messages.error(request, _validation_error_message(exc))
+        else:
+            messages.success(request, f"Report {report.reference} rejected.")
+            return redirect("admin-report-detail", reference=report.reference)
+    elif report.status != Report.Status.REPORTED:
+        messages.error(request, REJECTION_REASON_ERROR)
+
+    return _render_report_detail(request, report, reject_form=form)
 
 
 @technician_required

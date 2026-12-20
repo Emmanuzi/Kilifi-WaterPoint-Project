@@ -295,6 +295,8 @@ Technicians can view their current `assigned` and `in_progress` jobs at `/dashbo
 
 Administrators can open a report at `/dashboard/reports/<reference>/` (URL name `admin-report-detail`). The page is administrator-only and shows report data, reporter phone, water point details, photo, rejection reason and chronological status history. Queue references link to this page.
 
+Reports in the `reported` state show Verify and Reject controls on the detail page. Both actions accept `POST` only, are administrator-only and go through the report workflow service: Verify posts to `/dashboard/reports/<reference>/verify/` (URL name `admin-report-verify`) and Reject posts to `/dashboard/reports/<reference>/reject/` (URL name `admin-report-reject`) with a required rejection reason. Successful actions redirect to the report detail page with a message and record status history; invalid form or workflow errors re-render the detail page with a clear error.
+
 ## 10. Environment configuration
 
 The `.env.example` file should document every required variable. Expected configuration includes:
