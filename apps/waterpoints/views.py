@@ -1,11 +1,14 @@
 from django.shortcuts import get_object_or_404, render
 
+from apps.notifications.services import get_active_public_advisories
+
 from .models import WaterPoint
 
 
 def home(request):
-    """Render the public home page."""
-    return render(request, "home.html")
+    """Render the public home page with active Kibarani Ward advisories."""
+    advisories = get_active_public_advisories()
+    return render(request, "home.html", {"advisories": advisories})
 
 
 def map_view(request):

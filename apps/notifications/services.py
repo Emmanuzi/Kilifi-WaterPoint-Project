@@ -10,6 +10,7 @@ ADVISORY_ACTOR_ERROR = "Only an active administrator can manage advisories."
 ADVISORY_MESSAGE_ERROR = "Enter an advisory message."
 ADVISORY_WARD_ERROR = "Select a ward for the advisory."
 ADVISORY_STATE_ERROR = "Only a saved advisory can be changed."
+PUBLIC_ADVISORY_WARD_NAME = "Kibarani"
 
 
 def _validate_advisory_actor(actor):
@@ -90,3 +91,15 @@ def set_advisory_active(advisory, *, is_active, actor):
         advisory.is_active = is_active
         advisory.save(update_fields=["is_active", "updated_at"])
     return advisory
+
+
+def get_active_public_advisories():
+    """Return active Kibarani Ward advisories newest first for public display."""
+    return (
+        Advisory.objects.select_related("ward")
+        .filter(
+            ward__name=PUBLIC_ADVISORY_WARD_NAME,
+            is_active=True,
+        )
+        .order_by("-created_at", "-id")
+    )
