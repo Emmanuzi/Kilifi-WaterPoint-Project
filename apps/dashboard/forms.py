@@ -13,7 +13,11 @@ from apps.reports.services import (
     REJECTION_REASON_ERROR,
     REPAIR_NOTE_ERROR,
 )
-from apps.waterpoints.models import Ward
+from apps.waterpoints.models import Ward, WaterPoint
+from apps.waterpoints.services import (
+    WATERPOINT_NAME_ERROR,
+    WATERPOINT_WARD_ERROR,
+)
 
 
 class RejectReportForm(forms.Form):
@@ -119,3 +123,67 @@ class AdvisoryForm(forms.ModelForm):
         if not message:
             raise forms.ValidationError(ADVISORY_MESSAGE_ERROR)
         return message
+
+
+class WaterPointForm(forms.ModelForm):
+    """Create or edit a water point without exposing derived status."""
+
+    class Meta:
+        model = WaterPoint
+        fields = (
+            "name",
+            "ward",
+            "latitude",
+            "longitude",
+            "is_active",
+            "photo",
+        )
+        labels = {
+            "name": "Water point name",
+            "ward": "Ward",
+            "latitude": "Latitude",
+            "longitude": "Longitude",
+            "is_active": "Active",
+            "photo": "Photo",
+        }
+        help_texts = {
+            "ward": "Choose the ward containing this water point.",
+            "latitude": (
+                "Decimal degrees between -90 and 90 (Y coordinate)."
+            ),
+            "longitude": (
+                "Decimal degrees between -180 and 180 (X coordinate)."
+            ),
+            "is_active": (
+                "Active points appear on public pages and accept new reports. "
+                "Inactive points preserve their reports and history."
+            ),
+            "photo": (
+                "Optional JPEG, PNG or WebP image up to 5 MB. "
+                "Images are validated by their content."
+            ),
+        }
+        widgets = {
+            "latitude": forms.NumberInput(attrs={"step": "0.000001"}),
+            "longitude": forms.NumberInput(attrs={"step": "0.000001"}),
+        }
+        error_messages = {
+            "name": {
+                "required": WATERPOINT_NAME_ERROR,
+            },
+            "ward": {
+                "required": WATERPOINT_WARD_ERROR,
+                "invalid_choice": WATERPOINT_WARD_ERROR,
+            },
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["ward"].queryset = Ward.objects.order_by("name")
+        self.fields["ward"].empty_label = "Select a ward"
+
+    def clean_name(self):
+        name = self.cleaned_data["name"].strip()
+        if not name:
+            raise forms.ValidationError(WATERPOINT_NAME_ERROR)
+        return name

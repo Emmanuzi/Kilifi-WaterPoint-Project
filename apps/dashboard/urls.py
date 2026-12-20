@@ -3,6 +3,31 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
+    path(
+        "water-points/",
+        views.waterpoint_list,
+        name="admin-waterpoint-list",
+    ),
+    path(
+        "water-points/new/",
+        views.waterpoint_create,
+        name="admin-waterpoint-create",
+    ),
+    path(
+        "water-points/<int:pk>/edit/",
+        views.waterpoint_edit,
+        name="admin-waterpoint-edit",
+    ),
+    path(
+        "water-points/<int:pk>/deactivate/",
+        views.waterpoint_deactivate,
+        name="admin-waterpoint-deactivate",
+    ),
+    path(
+        "water-points/<int:pk>/reactivate/",
+        views.waterpoint_reactivate,
+        name="admin-waterpoint-reactivate",
+    ),
     path("advisories/", views.advisory_list, name="admin-advisory-list"),
     path(
         "advisories/new/",

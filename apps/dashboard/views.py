@@ -14,12 +14,20 @@ from apps.notifications.services import (
 )
 from apps.reports.models import Assignment, Report
 from apps.reports.services import assign_report, transition_report
+from apps.waterpoints.models import WaterPoint
+from apps.waterpoints.services import (
+    PHOTO_UNCHANGED,
+    create_water_point,
+    set_water_point_active,
+    update_water_point,
+)
 
 from .forms import (
     AdvisoryForm,
     AssignTechnicianForm,
     RejectReportForm,
     RepairNoteForm,
+    WaterPointForm,
 )
 
 REPORTS_PER_PAGE = 20
@@ -333,6 +341,147 @@ def advisory_reactivate(request, pk):
             f"Advisory for {advisory.ward.name} reactivated.",
         )
     return redirect("admin-advisory-list")
+
+
+@administrator_required
+def waterpoint_list(request):
+    """Render all active and inactive water points for administrators."""
+    water_points = WaterPoint.objects.select_related("ward").order_by(
+        "name",
+        "id",
+    )
+    return render(
+        request,
+        "dashboard/waterpoint_list.html",
+        {"water_points": water_points},
+    )
+
+
+@administrator_required
+def waterpoint_create(request):
+    """Create a new water point through the water point service."""
+    form = WaterPointForm(
+        request.POST or None,
+        request.FILES or None,
+    )
+    if request.method == "POST" and form.is_valid():
+        try:
+            water_point = create_water_point(
+                name=form.cleaned_data["name"],
+                ward=form.cleaned_data["ward"],
+                latitude=form.cleaned_data["latitude"],
+                longitude=form.cleaned_data["longitude"],
+                is_active=form.cleaned_data["is_active"],
+                photo=form.cleaned_data["photo"],
+                actor=request.user,
+            )
+        except ValidationError as exc:
+            messages.error(request, _validation_error_message(exc))
+        else:
+            messages.success(
+                request,
+                f"Water point {water_point.name} added.",
+            )
+            return redirect("admin-waterpoint-list")
+
+    return render(
+        request,
+        "dashboard/waterpoint_form.html",
+        {"form": form, "water_point": None},
+    )
+
+
+@administrator_required
+def waterpoint_edit(request, pk):
+    """Edit water point details without changing derived operational status."""
+    water_point = get_object_or_404(
+        WaterPoint.objects.select_related("ward"),
+        pk=pk,
+    )
+    form = WaterPointForm(
+        request.POST or None,
+        request.FILES or None,
+        instance=water_point,
+    )
+    if request.method == "POST" and form.is_valid():
+        photo = (
+            form.cleaned_data["photo"]
+            if "photo" in form.changed_data
+            else PHOTO_UNCHANGED
+        )
+        try:
+            water_point = update_water_point(
+                water_point,
+                name=form.cleaned_data["name"],
+                ward=form.cleaned_data["ward"],
+                latitude=form.cleaned_data["latitude"],
+                longitude=form.cleaned_data["longitude"],
+                is_active=form.cleaned_data["is_active"],
+                photo=photo,
+                actor=request.user,
+            )
+        except ValidationError as exc:
+            messages.error(request, _validation_error_message(exc))
+        else:
+            messages.success(
+                request,
+                f"Water point {water_point.name} updated.",
+            )
+            return redirect("admin-waterpoint-list")
+
+    return render(
+        request,
+        "dashboard/waterpoint_form.html",
+        {"form": form, "water_point": water_point},
+    )
+
+
+@administrator_required
+@require_POST
+def waterpoint_deactivate(request, pk):
+    """Deactivate a water point while retaining its linked data."""
+    water_point = get_object_or_404(
+        WaterPoint.objects.select_related("ward"),
+        pk=pk,
+    )
+    try:
+        set_water_point_active(
+            water_point,
+            is_active=False,
+            actor=request.user,
+        )
+    except ValidationError as exc:
+        messages.error(request, _validation_error_message(exc))
+    else:
+        messages.success(
+            request,
+            f"Water point {water_point.name} deactivated.",
+        )
+    return redirect("admin-waterpoint-list")
+
+
+@administrator_required
+@require_POST
+def waterpoint_reactivate(request, pk):
+    """Reactivate a water point so it returns to public surfaces."""
+    water_point = get_object_or_404(
+        WaterPoint.objects.select_related("ward"),
+        pk=pk,
+    )
+    try:
+        set_water_point_active(
+            water_point,
+            is_active=True,
+            actor=request.user,
+        )
+    except ValidationError as exc:
+        messages.error(request, _validation_error_message(exc))
+    else:
+        messages.success(
+            request,
+            f"Water point {water_point.name} reactivated.",
+        )
+    return redirect("admin-waterpoint-list")
 
 
 def _get_current_job(reference, technician):

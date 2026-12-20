@@ -664,6 +664,9 @@ h2 {
 }
 
 .dashboard-page__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
     margin: 0.75rem 0 0;
 }
 
@@ -745,6 +748,116 @@ h2 {
 }
 
 .advisory-form {
+    display: grid;
+    gap: 1.1rem;
+    padding: 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+}
+
+.waterpoint-list {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.waterpoint-item {
+    padding: 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+}
+
+.waterpoint-item__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem 1rem;
+    margin-bottom: 0.75rem;
+}
+
+.waterpoint-item__name {
+    margin: 0;
+    font-size: 1.1rem;
+}
+
+.waterpoint-item__meta {
+    margin: 0.15rem 0 0;
+    color: var(--color-muted);
+}
+
+.waterpoint-item__badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+}
+
+.waterpoint-visibility-badge {
+    display: inline-block;
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    color: #ffffff;
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.waterpoint-visibility-badge--active {
+    background: var(--color-working);
+}
+
+.waterpoint-visibility-badge--inactive {
+    background: var(--color-unknown);
+}
+
+.waterpoint-item__details {
+    display: grid;
+    gap: 0.5rem 0.9rem;
+    margin: 0 0 0.75rem;
+}
+
+.waterpoint-item__details div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+}
+
+.waterpoint-item__details dt {
+    color: var(--color-muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.waterpoint-item__details dd {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.waterpoint-item__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.waterpoint-item__action {
+    margin: 0;
+}
+
+.waterpoint-form__status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0 1rem;
+}
+
+.waterpoint-form {
     display: grid;
     gap: 1.1rem;
     padding: 1rem;
@@ -1564,6 +1677,14 @@ a.job-item__reference:focus-visible {
     }
 
     .advisory-form {
+        padding: 1.5rem;
+    }
+
+    .waterpoint-item__details {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .waterpoint-form {
         padding: 1.5rem;
     }
 

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block title %}Water points | Kilifi WaterPoint{% endblock %}
+
+{% block content %}
+<section class="dashboard-page" aria-labelledby="waterpoint-list-heading">
+    <a class="back-link" href="{% url 'admin-report-queue' %}">&larr; Back to reports queue</a>
+
+    <div class="dashboard-page__header">
+        <div>
+            <h1 id="waterpoint-list-heading">Water points</h1>
+            <p class="dashboard-page__intro">
+                Manage active and inactive water points in Misufini, Kibarani Ward.
+            </p>
+        </div>
+        <p class="dashboard-page__actions">
+            <a class="button" href="{% url 'admin-waterpoint-create' %}">New water point</a>
+        </p>
+    </div>
+
+    {% if water_points %}
+    <ul class="waterpoint-list">
+        {% for water_point in water_points %}
+        <li class="waterpoint-item">
+            <div class="waterpoint-item__header">
+                <div>
+                    <h2 class="waterpoint-item__name">{{ water_point.name }}</h2>
+                    <p class="waterpoint-item__meta">{{ water_point.ward.name }}</p>
+                </div>
+                <div class="waterpoint-item__badges">
+                    <span class="status-badge status-badge--{{ water_point.status }}">{{ water_point.get_status_display }}</span>
+                    <span class="waterpoint-visibility-badge waterpoint-visibility-badge--{% if water_point.is_active %}active{% else %}inactive{% endif %}">
+                        {% if water_point.is_active %}Active{% else %}Inactive{% endif %}
+                    </span>
+                </div>
+            </div>
+            <dl class="waterpoint-item__details">
+                <div>
+                    <dt>Coordinates</dt>
+                    <dd>{{ water_point.latitude }}, {{ water_point.longitude }}</dd>
+                </div>
+                <div>
+                    <dt>Photo</dt>
+                    <dd>{% if water_point.photo %}Available{% else %}None{% endif %}</dd>
+                </div>
+            </dl>
+            <div class="waterpoint-item__actions">
+                <a class="button button--secondary" href="{% url 'admin-waterpoint-edit' water_point.pk %}">Edit</a>
+                <form
+                    class="waterpoint-item__action"
+                    method="post"
+                    action="{% if water_point.is_active %}{% url 'admin-waterpoint-deactivate' water_point.pk %}{% else %}{% url 'admin-waterpoint-reactivate' water_point.pk %}{% endif %}"
+                >
+                    {% csrf_token %}
+                    {% if water_point.is_active %}
+                    <button class="button button--danger" type="submit">Deactivate water point</button>
+                    {% else %}
+                    <button class="button" type="submit">Reactivate water point</button>
+                    {% endif %}
+                </form>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="queue-empty">No water points have been added yet.</p>
+    {% endif %}
+</section>
+{% endblock %}
