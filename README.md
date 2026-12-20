@@ -289,6 +289,8 @@ Residents can track a report at `/reports/track/` using the reference and the sa
 
 Staff can sign in at `/accounts/login/` using their Django username and password and log out from the header. Anonymous visitors see a **Staff login** link; signed-in staff see their full name (falling back to username) and a **Logout** control. Logout accepts POST only and is protected by CSRF. Successful login returns to a safe local `next` URL when present; unsafe/external targets are ignored. Until role dashboards are added, login without `next` redirects to the public home page.
 
+Administrators can view the report queue at `/dashboard/reports/` (URL name `admin-report-queue`). The queue is administrator-only, lists reports newest first, paginates at 20 per page and supports `?status=<value>` filtering by report status; missing, blank or unknown status values show all reports. Pagination preserves the active status filter.
+
 ## 10. Environment configuration
 
 The `.env.example` file should document every required variable. Expected configuration includes:
