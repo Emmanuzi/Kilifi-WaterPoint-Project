@@ -16,9 +16,10 @@
         <span class="report-status-badge report-status-badge--{{ report.status }}">{{ report.get_status_display }}</span>
     </div>
 
-    {% if report.status == "reported" %}
+    {% if report.status == "reported" or report.status == "resolved" %}
     <section class="report-detail__section report-actions" aria-labelledby="report-actions-heading">
         <h2 id="report-actions-heading">Actions</h2>
+        {% if report.status == "reported" %}
         <div class="report-actions__grid">
             <form class="report-action" method="post" action="{% url 'admin-report-verify' report.reference %}">
                 {% csrf_token %}
@@ -47,6 +48,17 @@
                 <button class="button button--danger" type="submit">Reject report</button>
             </form>
         </div>
+        {% else %}
+        <form class="report-action" method="post" action="{% url 'admin-report-close' report.reference %}">
+            {% csrf_token %}
+            <p class="report-action__intro">
+                Confirm the repair is complete. Closing the last qualifying report returns the water point to working.
+            </p>
+            <div>
+                <button class="button" type="submit">Close report</button>
+            </div>
+        </form>
+        {% endif %}
     </section>
     {% endif %}
 

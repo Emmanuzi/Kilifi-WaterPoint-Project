@@ -299,6 +299,8 @@ Reports in the `reported` state show Verify and Reject controls on the detail pa
 
 Administrators can assign or reassign an active technician on `verified` and `assigned` reports from the detail page via `POST /dashboard/reports/<reference>/assign/` (URL name `admin-report-assign`). The assignment service accepts only an active administrator actor and an active technician account, moves a `verified` report to `assigned` atomically with its first assignment, and lets `assigned` reports be reassigned before work starts while preserving previous assignment history. Reports in other states, including when work has already started, are rejected without partial changes. The detail page shows the current assignment and full assignment history with technician, assigning administrator and timestamp.
 
+Administrators can close a `resolved` report from the detail page via `POST /dashboard/reports/<reference>/close/` (URL name `admin-report-close`). The action is administrator-only and POST-only, records `resolved -> closed` history through the workflow service and reconciles the water point to `working` when no qualifying reports remain. Invalid transitions re-render the detail page with a clear error and leave the report unchanged.
+
 ## 10. Environment configuration
 
 The `.env.example` file should document every required variable. Expected configuration includes:

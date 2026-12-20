@@ -188,6 +188,21 @@ def report_assign(request, reference):
     return _render_report_detail(request, report, assign_form=form)
 
 
+@administrator_required
+@require_POST
+def report_close(request, reference):
+    """Close a resolved fault report through the workflow service."""
+    report = _get_report(reference)
+    try:
+        transition_report(report, Report.Status.CLOSED, actor=request.user)
+    except ValidationError as exc:
+        messages.error(request, _validation_error_message(exc))
+        return _render_report_detail(request, report)
+
+    messages.success(request, f"Report {report.reference} closed.")
+    return redirect("admin-report-detail", reference=report.reference)
+
+
 @technician_required
 def my_jobs(request):
     """Render the signed-in technician's current assigned and in-progress jobs."""
