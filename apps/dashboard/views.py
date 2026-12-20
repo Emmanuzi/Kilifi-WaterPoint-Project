@@ -1,15 +1,15 @@
 from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.db.models import OuterRef, Subquery
+from django.db.models import OuterRef, Prefetch, Subquery
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from apps.accounts.permissions import administrator_required, technician_required
 from apps.reports.models import Assignment, Report
-from apps.reports.services import REJECTION_REASON_ERROR, transition_report
+from apps.reports.services import assign_report, transition_report
 
-from .forms import RejectReportForm
+from .forms import AssignTechnicianForm, RejectReportForm
 
 REPORTS_PER_PAGE = 20
 JOBS_PER_PAGE = 20
@@ -55,26 +55,59 @@ def _get_report(reference):
         Report.objects.select_related(
             "water_point",
             "water_point__ward",
-        ).prefetch_related("updates__changed_by"),
+        ).prefetch_related(
+            "updates__changed_by",
+            Prefetch(
+                "assignments",
+                queryset=Assignment.objects.select_related(
+                    "technician",
+                    "assigned_by",
+                ),
+            ),
+        ),
         reference=reference,
     )
 
 
-def _render_report_detail(request, report, *, reject_form=None):
+def _render_report_detail(
+    request,
+    report,
+    *,
+    reject_form=None,
+    assign_form=None,
+):
     if reject_form is None:
         reject_form = RejectReportForm()
+    if (
+        report.status in (Report.Status.VERIFIED, Report.Status.ASSIGNED)
+        and assign_form is None
+    ):
+        assign_form = AssignTechnicianForm()
+    assignments = list(report.assignments.all())
     return render(
         request,
         "dashboard/report_detail.html",
         {
             "report": report,
             "reject_form": reject_form,
+            "assign_form": assign_form,
+            "assignments": assignments,
+            "current_assignment": assignments[0] if assignments else None,
         },
     )
 
 
 def _validation_error_message(exc):
     return " ".join(exc.messages) or "This action could not be completed."
+
+
+def _form_error_message(form):
+    errors = [
+        str(error)
+        for field_errors in form.errors.values()
+        for error in field_errors
+    ]
+    return " ".join(errors) or "This action could not be completed."
 
 
 @administrator_required
@@ -118,9 +151,41 @@ def report_reject(request, reference):
             messages.success(request, f"Report {report.reference} rejected.")
             return redirect("admin-report-detail", reference=report.reference)
     elif report.status != Report.Status.REPORTED:
-        messages.error(request, REJECTION_REASON_ERROR)
+        messages.error(request, _form_error_message(form))
 
     return _render_report_detail(request, report, reject_form=form)
+
+
+@administrator_required
+@require_POST
+def report_assign(request, reference):
+    """Assign or reassign an active technician to a report."""
+    report = _get_report(reference)
+    form = AssignTechnicianForm(request.POST)
+    if form.is_valid():
+        try:
+            assignment = assign_report(
+                report,
+                form.cleaned_data["technician"],
+                assigned_by=request.user,
+            )
+        except ValidationError as exc:
+            messages.error(request, _validation_error_message(exc))
+        else:
+            technician = assignment.technician
+            display_name = technician.get_full_name() or technician.username
+            messages.success(
+                request,
+                f"Report {report.reference} assigned to {display_name}.",
+            )
+            return redirect("admin-report-detail", reference=report.reference)
+    elif report.status not in (
+        Report.Status.VERIFIED,
+        Report.Status.ASSIGNED,
+    ):
+        messages.error(request, _form_error_message(form))
+
+    return _render_report_detail(request, report, assign_form=form)
 
 
 @technician_required

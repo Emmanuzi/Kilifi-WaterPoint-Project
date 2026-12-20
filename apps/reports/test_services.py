@@ -20,6 +20,7 @@ from .services import (
     ALLOWED_TRANSITIONS,
     FAULTY_REPORT_STATUSES,
     REFERENCE_ALPHABET,
+    assign_report,
     create_report,
     generate_report_reference,
     get_report_for_tracking,
@@ -1457,3 +1458,271 @@ class ReportTransitionServiceTests(TestCase):
 
         report.refresh_from_db()
         self.assertEqual(report.status, Report.Status.IN_PROGRESS)
+
+
+class ReportAssignmentServiceTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.ward = Ward.objects.create(name="Kibarani")
+        cls.water_point = WaterPoint.objects.create(
+            name="Misufini Borehole",
+            ward=cls.ward,
+            latitude=Decimal("-3.604800"),
+            longitude=Decimal("39.846200"),
+            status=WaterPoint.Status.WORKING,
+            is_active=True,
+        )
+        User = get_user_model()
+        cls.admin = User.objects.create_user(
+            username="assignment-service-admin",
+            password="StrongPassword123!",
+            role=User.Role.ADMINISTRATOR,
+        )
+        cls.superuser = User.objects.create_superuser(
+            username="assignment-service-superuser",
+            email="assignment-service-superuser@example.com",
+            password="StrongPassword123!",
+        )
+        cls.technician = User.objects.create_user(
+            username="assignment-service-technician",
+            password="StrongPassword123!",
+            role=User.Role.TECHNICIAN,
+        )
+        cls.other_technician = User.objects.create_user(
+            username="assignment-service-other",
+            password="StrongPassword123!",
+            role=User.Role.TECHNICIAN,
+        )
+        cls.inactive_technician = User.objects.create_user(
+            username="assignment-service-inactive-tech",
+            password="StrongPassword123!",
+            role=User.Role.TECHNICIAN,
+            is_active=False,
+        )
+        cls.inactive_admin = User.objects.create_user(
+            username="assignment-service-inactive-admin",
+            password="StrongPassword123!",
+            role=User.Role.ADMINISTRATOR,
+            is_active=False,
+        )
+
+    def make_report(self, status=Report.Status.VERIFIED):
+        return Report.objects.create(
+            reference=f"KWP-A{Report.objects.count():07d}",
+            water_point=self.water_point,
+            category=Report.Category.NO_WATER,
+            description="No water since morning.",
+            reporter_phone="+254712345678",
+            status=status,
+        )
+
+    def test_assigning_verified_report_creates_assignment_and_transition(self):
+        report = self.make_report(status=Report.Status.VERIFIED)
+
+        assignment = assign_report(
+            report,
+            self.technician,
+            assigned_by=self.admin,
+        )
+
+        self.assertIsNotNone(assignment.pk)
+        self.assertEqual(assignment.report, report)
+        self.assertEqual(assignment.technician, self.technician)
+        self.assertEqual(assignment.assigned_by, self.admin)
+        self.assertIsNotNone(assignment.assigned_at)
+        report.refresh_from_db()
+        self.assertEqual(report.status, Report.Status.ASSIGNED)
+        self.assertEqual(list(report.assignments.all()), [assignment])
+        update = ReportUpdate.objects.get(report=report)
+        self.assertEqual(update.from_status, Report.Status.VERIFIED)
+        self.assertEqual(update.to_status, Report.Status.ASSIGNED)
+        self.assertEqual(update.changed_by, self.admin)
+        self.assertEqual(update.note, "")
+        self.water_point.refresh_from_db()
+        self.assertEqual(self.water_point.status, WaterPoint.Status.FAULTY)
+
+    def test_superuser_can_assign_a_verified_report(self):
+        report = self.make_report(status=Report.Status.VERIFIED)
+
+        assignment = assign_report(
+            report,
+            self.technician,
+            assigned_by=self.superuser,
+        )
+
+        self.assertEqual(assignment.assigned_by, self.superuser)
+        report.refresh_from_db()
+        self.assertEqual(report.status, Report.Status.ASSIGNED)
+
+    def test_reassigning_assigned_report_preserves_history_without_transition(
+        self,
+    ):
+        report = self.make_report(status=Report.Status.ASSIGNED)
+        first_assignment = Assignment.objects.create(
+            report=report,
+            technician=self.technician,
+            assigned_by=self.admin,
+        )
+        initial_update_count = report.updates.count()
+
+        second_assignment = assign_report(
+            report,
+            self.other_technician,
+            assigned_by=self.superuser,
+        )
+
+        self.assertEqual(second_assignment.report, report)
+        self.assertEqual(second_assignment.technician, self.other_technician)
+        self.assertEqual(second_assignment.assigned_by, self.superuser)
+        report.refresh_from_db()
+        self.assertEqual(report.status, Report.Status.ASSIGNED)
+        self.assertEqual(report.assignments.count(), 2)
+        self.assertEqual(
+            set(report.assignments.values_list("pk", flat=True)),
+            {first_assignment.pk, second_assignment.pk},
+        )
+        self.assertEqual(report.updates.count(), initial_update_count)
+
+    def test_disallowed_report_statuses_are_rejected(self):
+        statuses = (
+            Report.Status.REPORTED,
+            Report.Status.IN_PROGRESS,
+            Report.Status.RESOLVED,
+            Report.Status.CLOSED,
+            Report.Status.REJECTED,
+        )
+
+        for status in statuses:
+            with self.subTest(status=status):
+                report = self.make_report(status=status)
+                initial_update_count = report.updates.count()
+
+                with self.assertRaises(ValidationError):
+                    assign_report(
+                        report,
+                        self.technician,
+                        assigned_by=self.admin,
+                    )
+
+                report.refresh_from_db()
+                self.assertEqual(report.status, status)
+                self.assertEqual(report.assignments.count(), 0)
+                self.assertEqual(report.updates.count(), initial_update_count)
+
+    def test_invalid_technicians_are_rejected(self):
+        User = get_user_model()
+        unsaved_technician = User(
+            username="assignment-service-unsaved-tech",
+            role=User.Role.TECHNICIAN,
+        )
+        technicians = (
+            None,
+            AnonymousUser(),
+            self.admin,
+            self.superuser,
+            self.inactive_technician,
+            unsaved_technician,
+        )
+
+        for technician in technicians:
+            with self.subTest(technician=technician):
+                report = self.make_report(status=Report.Status.VERIFIED)
+
+                with self.assertRaises(ValidationError):
+                    assign_report(
+                        report,
+                        technician,
+                        assigned_by=self.admin,
+                    )
+
+                report.refresh_from_db()
+                self.assertEqual(report.status, Report.Status.VERIFIED)
+                self.assertEqual(report.assignments.count(), 0)
+                self.assertEqual(report.updates.count(), 0)
+
+    def test_non_administrator_or_inactive_actors_are_rejected(self):
+        User = get_user_model()
+        unsaved_admin = User(
+            username="assignment-service-unsaved-admin",
+            role=User.Role.ADMINISTRATOR,
+        )
+        actors = (
+            None,
+            AnonymousUser(),
+            self.technician,
+            self.inactive_admin,
+            unsaved_admin,
+        )
+
+        for actor in actors:
+            with self.subTest(actor=actor):
+                report = self.make_report(status=Report.Status.VERIFIED)
+
+                with self.assertRaises(ValidationError):
+                    assign_report(
+                        report,
+                        self.technician,
+                        assigned_by=actor,
+                    )
+
+                report.refresh_from_db()
+                self.assertEqual(report.status, Report.Status.VERIFIED)
+                self.assertEqual(report.assignments.count(), 0)
+                self.assertEqual(report.updates.count(), 0)
+
+    def test_unsaved_report_is_rejected(self):
+        report = Report(
+            reference="KWP-ABCDEFGH",
+            water_point=self.water_point,
+            category=Report.Category.NO_WATER,
+            description="No water since morning.",
+            reporter_phone="+254712345678",
+            status=Report.Status.VERIFIED,
+        )
+
+        with self.assertRaises(ValidationError):
+            assign_report(
+                report,
+                self.technician,
+                assigned_by=self.admin,
+            )
+
+        self.assertEqual(Assignment.objects.count(), 0)
+
+    def test_transition_failure_rolls_back_assignment(self):
+        report = self.make_report(status=Report.Status.VERIFIED)
+
+        with patch(
+            "apps.reports.services.transition_report",
+            side_effect=RuntimeError("transition failed"),
+        ):
+            with self.assertRaises(RuntimeError):
+                assign_report(
+                    report,
+                    self.technician,
+                    assigned_by=self.admin,
+                )
+
+        report.refresh_from_db()
+        self.assertEqual(report.status, Report.Status.VERIFIED)
+        self.assertEqual(report.assignments.count(), 0)
+        self.assertEqual(report.updates.count(), 0)
+
+    def test_assignment_creation_failure_leaves_report_unchanged(self):
+        report = self.make_report(status=Report.Status.VERIFIED)
+
+        with patch(
+            "apps.reports.services.Assignment.objects.create",
+            side_effect=RuntimeError("assignment failed"),
+        ):
+            with self.assertRaises(RuntimeError):
+                assign_report(
+                    report,
+                    self.technician,
+                    assigned_by=self.admin,
+                )
+
+        report.refresh_from_db()
+        self.assertEqual(report.status, Report.Status.VERIFIED)
+        self.assertEqual(report.assignments.count(), 0)
+        self.assertEqual(report.updates.count(), 0)

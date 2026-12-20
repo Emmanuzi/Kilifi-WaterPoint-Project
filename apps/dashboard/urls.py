@@ -15,6 +15,11 @@ urlpatterns = [
         name="admin-report-reject",
     ),
     path(
+        "reports/<str:reference>/assign/",
+        views.report_assign,
+        name="admin-report-assign",
+    ),
+    path(
         "reports/<str:reference>/",
         views.report_detail,
         name="admin-report-detail",

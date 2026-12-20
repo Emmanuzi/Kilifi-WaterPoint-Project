@@ -50,6 +50,78 @@
     </section>
     {% endif %}
 
+    <section class="report-detail__section report-assignment" aria-labelledby="report-assignment-heading">
+        <h2 id="report-assignment-heading">Technician assignment</h2>
+        {% if current_assignment %}
+        <dl class="report-detail__facts">
+            <div>
+                <dt>Current technician</dt>
+                <dd>{{ current_assignment.technician.get_full_name|default:current_assignment.technician.username }}</dd>
+            </div>
+            <div>
+                <dt>Assigned by</dt>
+                <dd>{{ current_assignment.assigned_by.get_full_name|default:current_assignment.assigned_by.username }}</dd>
+            </div>
+            <div>
+                <dt>Assigned at</dt>
+                <dd>
+                    <time datetime="{{ current_assignment.assigned_at|date:'c' }}">{{ current_assignment.assigned_at|date:"j M Y, H:i" }}</time>
+                </dd>
+            </div>
+        </dl>
+        {% else %}
+        <p class="report-note">No technician has been assigned to this report yet.</p>
+        {% endif %}
+
+        {% if report.status == "verified" or report.status == "assigned" %}
+        <form class="report-action report-assignment__form" method="post" action="{% url 'admin-report-assign' report.reference %}">
+            {% csrf_token %}
+            {% if assign_form.non_field_errors %}
+            <div class="form-error report-action__errors" role="alert">
+                {% for error in assign_form.non_field_errors %}
+                <p>{{ error }}</p>
+                {% endfor %}
+            </div>
+            {% endif %}
+            <div class="form-field">
+                <label for="{{ assign_form.technician.id_for_label }}">{{ assign_form.technician.label }}</label>
+                {{ assign_form.technician }}
+                {% for error in assign_form.technician.errors %}
+                <p class="form-error">{{ error }}</p>
+                {% endfor %}
+            </div>
+            <div>
+                <button class="button" type="submit">
+                    {% if current_assignment %}Reassign technician{% else %}Assign technician{% endif %}
+                </button>
+            </div>
+        </form>
+        {% endif %}
+
+        {% if assignments %}
+        <div class="report-assignment__history">
+            <h3>Assignment history</h3>
+            <ol class="assignment-history">
+                {% for assignment in assignments %}
+                <li class="assignment-history__item">
+                    <p class="assignment-history__technician">
+                        {{ assignment.technician.get_full_name|default:assignment.technician.username }}
+                        {% if forloop.first %}
+                        <span class="assignment-history__badge">Current</span>
+                        {% endif %}
+                    </p>
+                    <p class="assignment-history__meta">
+                        Assigned by {{ assignment.assigned_by.get_full_name|default:assignment.assigned_by.username }}
+                        &middot;
+                        <time datetime="{{ assignment.assigned_at|date:'c' }}">{{ assignment.assigned_at|date:"j M Y, H:i" }}</time>
+                    </p>
+                </li>
+                {% endfor %}
+            </ol>
+        </div>
+        {% endif %}
+    </section>
+
     <section class="report-detail__section" aria-labelledby="report-summary-heading">
         <h2 id="report-summary-heading">Report details</h2>
         <dl class="report-detail__facts">
