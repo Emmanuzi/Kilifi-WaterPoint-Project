@@ -11,6 +11,9 @@
         <p class="dashboard-page__intro">
             Review and filter fault reports submitted for water points in Kibarani Ward.
         </p>
+        <p class="dashboard-page__actions">
+            <a class="button button--secondary" href="{% url 'admin-advisory-list' %}">Manage shortage advisories</a>
+        </p>
     </div>
 
     <form class="queue-filters" method="get" action="{% url 'admin-report-queue' %}">

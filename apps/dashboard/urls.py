@@ -3,6 +3,27 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
+    path("advisories/", views.advisory_list, name="admin-advisory-list"),
+    path(
+        "advisories/new/",
+        views.advisory_create,
+        name="admin-advisory-create",
+    ),
+    path(
+        "advisories/<int:pk>/edit/",
+        views.advisory_edit,
+        name="admin-advisory-edit",
+    ),
+    path(
+        "advisories/<int:pk>/deactivate/",
+        views.advisory_deactivate,
+        name="admin-advisory-deactivate",
+    ),
+    path(
+        "advisories/<int:pk>/reactivate/",
+        views.advisory_reactivate,
+        name="admin-advisory-reactivate",
+    ),
     path("reports/", views.report_queue, name="admin-report-queue"),
     path(
         "reports/<str:reference>/verify/",
