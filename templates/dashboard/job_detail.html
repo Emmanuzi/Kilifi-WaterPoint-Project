@@ -27,9 +27,10 @@
         <span class="report-status-badge report-status-badge--{{ report.status }}">{{ report.get_status_display }}</span>
     </div>
 
-    {% if report.status == "assigned" %}
+    {% if report.status == "assigned" or report.status == "in_progress" %}
     <section class="job-detail__section job-actions" aria-labelledby="job-actions-heading">
         <h2 id="job-actions-heading">Actions</h2>
+        {% if report.status == "assigned" %}
         <form class="report-action" method="post" action="{% url 'technician-job-start' report.reference %}">
             {% csrf_token %}
             <p class="report-action__intro">
@@ -39,6 +40,31 @@
                 <button class="button" type="submit">Start work</button>
             </div>
         </form>
+        {% else %}
+        <form class="report-action" method="post" action="{% url 'technician-job-resolve' report.reference %}">
+            {% csrf_token %}
+            {% if resolve_form.non_field_errors %}
+            <div class="form-error report-action__errors" role="alert">
+                {% for error in resolve_form.non_field_errors %}
+                <p>{{ error }}</p>
+                {% endfor %}
+            </div>
+            {% endif %}
+            <p class="report-action__intro">
+                Record the repair completed before marking this job as resolved.
+            </p>
+            <div class="form-field">
+                <label for="{{ resolve_form.note.id_for_label }}">{{ resolve_form.note.label }}</label>
+                {{ resolve_form.note }}
+                {% for error in resolve_form.note.errors %}
+                <p class="form-error">{{ error }}</p>
+                {% endfor %}
+            </div>
+            <div>
+                <button class="button" type="submit">Resolve job</button>
+            </div>
+        </form>
+        {% endif %}
     </section>
     {% endif %}
 
