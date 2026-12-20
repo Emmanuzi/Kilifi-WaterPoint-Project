@@ -222,14 +222,17 @@ def transition_report(
         raise ValidationError(TRANSITION_ERROR)
 
     cleaned_rejection_reason = ""
+    history_note = note.strip() if isinstance(note, str) else ""
     if transition == (Report.Status.REPORTED, Report.Status.REJECTED):
         if not isinstance(rejection_reason, str) or not rejection_reason.strip():
             raise ValidationError({"rejection_reason": REJECTION_REASON_ERROR})
         cleaned_rejection_reason = rejection_reason.strip()
+        history_note = cleaned_rejection_reason
 
     if transition == (Report.Status.IN_PROGRESS, Report.Status.RESOLVED):
         if not isinstance(note, str) or not note.strip():
             raise ValidationError({"note": REPAIR_NOTE_ERROR})
+        history_note = note.strip()
 
     with transaction.atomic():
         report.status = to_status
@@ -238,5 +241,12 @@ def transition_report(
             report.rejection_reason = cleaned_rejection_reason
             update_fields.append("rejection_reason")
         report.save(update_fields=update_fields)
+        ReportUpdate.objects.create(
+            report=report,
+            from_status=from_status,
+            to_status=to_status,
+            changed_by=actor,
+            note=history_note,
+        )
 
     return report
