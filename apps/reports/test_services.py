@@ -548,6 +548,11 @@ class ReportTransitionServiceTests(TestCase):
                     to_status=to_status,
                 ):
                     report = self.make_report(status=from_status)
+                    self.water_point.refresh_from_db()
+                    water_point_status = self.water_point.status
+                    initial_update_count = ReportUpdate.objects.filter(
+                        report=report
+                    ).count()
 
                     with self.assertRaises(ValidationError):
                         transition_report(
@@ -559,7 +564,17 @@ class ReportTransitionServiceTests(TestCase):
                         )
 
                     report.refresh_from_db()
+                    self.water_point.refresh_from_db()
                     self.assertEqual(report.status, from_status)
+                    self.assertEqual(report.rejection_reason, "")
+                    self.assertEqual(
+                        ReportUpdate.objects.filter(report=report).count(),
+                        initial_update_count,
+                    )
+                    self.assertEqual(
+                        self.water_point.status,
+                        water_point_status,
+                    )
 
     def test_unknown_source_and_target_statuses_are_rejected(self):
         report = self.make_report()
@@ -576,8 +591,16 @@ class ReportTransitionServiceTests(TestCase):
 
         report.refresh_from_db()
         invalid_report.refresh_from_db()
+        self.water_point.refresh_from_db()
         self.assertEqual(report.status, Report.Status.REPORTED)
         self.assertEqual(invalid_report.status, "unknown")
+        self.assertEqual(self.water_point.status, WaterPoint.Status.WORKING)
+        self.assertEqual(
+            ReportUpdate.objects.filter(
+                report__in=(report, invalid_report)
+            ).count(),
+            0,
+        )
 
     def test_technician_cannot_verify_reject_assign_or_close(self):
         cases = (
@@ -948,8 +971,10 @@ class ReportTransitionServiceTests(TestCase):
             )
 
         report.refresh_from_db()
+        self.water_point.refresh_from_db()
         self.assertEqual(report.status, Report.Status.REPORTED)
         self.assertEqual(report.rejection_reason, "")
+        self.assertEqual(self.water_point.status, WaterPoint.Status.WORKING)
         self.assertEqual(ReportUpdate.objects.filter(report=report).count(), 0)
 
     def test_history_creation_failure_rolls_back_status_and_reason(self):
@@ -1258,3 +1283,177 @@ class ReportTransitionServiceTests(TestCase):
             ReportUpdate.objects.filter(report=report).count(),
             initial_update_count,
         )
+
+    def test_administrator_only_transitions_reject_invalid_actors(self):
+        User = get_user_model()
+        unsaved_admin = User(
+            username="unsaved-administrator-two",
+            role=User.Role.ADMINISTRATOR,
+        )
+        actors = (None, AnonymousUser(), self.inactive_admin, unsaved_admin)
+        cases = (
+            (Report.Status.REPORTED, Report.Status.VERIFIED, {}),
+            (
+                Report.Status.REPORTED,
+                Report.Status.REJECTED,
+                {"rejection_reason": "Duplicate report"},
+            ),
+            (Report.Status.VERIFIED, Report.Status.ASSIGNED, {}),
+            (Report.Status.RESOLVED, Report.Status.CLOSED, {}),
+        )
+
+        for actor in actors:
+            for from_status, to_status, kwargs in cases:
+                with self.subTest(
+                    actor=actor,
+                    from_status=from_status,
+                    to_status=to_status,
+                ):
+                    report = self.make_report(status=from_status)
+                    self.water_point.refresh_from_db()
+                    water_point_status = self.water_point.status
+                    initial_update_count = ReportUpdate.objects.filter(
+                        report=report
+                    ).count()
+
+                    with self.assertRaises(ValidationError):
+                        transition_report(
+                            report,
+                            to_status,
+                            actor=actor,
+                            **kwargs,
+                        )
+
+                    report.refresh_from_db()
+                    self.water_point.refresh_from_db()
+                    self.assertEqual(report.status, from_status)
+                    self.assertEqual(report.rejection_reason, "")
+                    self.assertEqual(
+                        ReportUpdate.objects.filter(report=report).count(),
+                        initial_update_count,
+                    )
+                    self.assertEqual(
+                        self.water_point.status,
+                        water_point_status,
+                    )
+
+    def test_technician_transitions_reject_invalid_actors(self):
+        User = get_user_model()
+        unsaved_technician = User(
+            username="unsaved-technician",
+            role=User.Role.TECHNICIAN,
+        )
+        inactive_technician = User.objects.create_user(
+            username="inactive-technician",
+            password="StrongPassword123!",
+            role=User.Role.TECHNICIAN,
+            is_active=False,
+        )
+        actors = (
+            None,
+            AnonymousUser(),
+            inactive_technician,
+            unsaved_technician,
+        )
+        cases = (
+            (Report.Status.ASSIGNED, Report.Status.IN_PROGRESS, {}),
+            (
+                Report.Status.IN_PROGRESS,
+                Report.Status.RESOLVED,
+                {"note": "Replaced the pump seal."},
+            ),
+        )
+
+        for actor in actors:
+            for from_status, to_status, kwargs in cases:
+                with self.subTest(
+                    actor=actor,
+                    from_status=from_status,
+                    to_status=to_status,
+                ):
+                    report = self.make_report(status=from_status)
+                    self.assign(report, technician=self.technician)
+                    self.water_point.refresh_from_db()
+                    water_point_status = self.water_point.status
+                    initial_update_count = ReportUpdate.objects.filter(
+                        report=report
+                    ).count()
+
+                    with self.assertRaises(ValidationError):
+                        transition_report(
+                            report,
+                            to_status,
+                            actor=actor,
+                            **kwargs,
+                        )
+
+                    report.refresh_from_db()
+                    self.water_point.refresh_from_db()
+                    self.assertEqual(report.status, from_status)
+                    self.assertEqual(
+                        ReportUpdate.objects.filter(report=report).count(),
+                        initial_update_count,
+                    )
+                    self.assertEqual(
+                        self.water_point.status,
+                        water_point_status,
+                    )
+
+    def test_history_creation_failure_rolls_back_verification_and_point(self):
+        self.water_point.refresh_from_db()
+        report = create_report(
+            water_point=self.water_point,
+            category=Report.Category.NO_WATER,
+            description="No water since morning.",
+            reporter_phone="0712345678",
+        )
+        self.assertEqual(report.updates.count(), 1)
+
+        with patch(
+            "apps.reports.services.ReportUpdate.objects.create",
+            side_effect=RuntimeError("history failed"),
+        ):
+            with self.assertRaises(RuntimeError):
+                transition_report(
+                    report,
+                    Report.Status.VERIFIED,
+                    actor=self.admin,
+                    note="Verified on site.",
+                )
+
+        report.refresh_from_db()
+        self.water_point.refresh_from_db()
+        self.assertEqual(report.status, Report.Status.REPORTED)
+        self.assertEqual(self.water_point.status, WaterPoint.Status.WORKING)
+        self.assertEqual(report.updates.count(), 1)
+        self.assertEqual(
+            report.updates.get().to_status,
+            Report.Status.REPORTED,
+        )
+
+    def test_current_assignment_uses_id_tie_break_for_same_timestamp(self):
+        report = self.make_report(status=Report.Status.ASSIGNED)
+        previous = self.assign(report, technician=self.other_technician)
+        current = self.assign(report, technician=self.technician)
+        Assignment.objects.filter(
+            pk__in=(previous.pk, current.pk)
+        ).update(assigned_at=current.assigned_at)
+
+        with self.assertRaises(ValidationError):
+            transition_report(
+                report,
+                Report.Status.IN_PROGRESS,
+                actor=self.other_technician,
+            )
+
+        report.refresh_from_db()
+        self.assertEqual(report.status, Report.Status.ASSIGNED)
+
+        transition_report(
+            report,
+            Report.Status.IN_PROGRESS,
+            actor=self.technician,
+        )
+
+        report.refresh_from_db()
+        self.assertEqual(report.status, Report.Status.IN_PROGRESS)
