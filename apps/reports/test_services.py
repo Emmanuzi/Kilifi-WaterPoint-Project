@@ -18,11 +18,13 @@ from apps.waterpoints.models import Ward, WaterPoint
 from .models import Assignment, Report, ReportUpdate
 from .services import (
     ALLOWED_TRANSITIONS,
+    FAULTY_REPORT_STATUSES,
     REFERENCE_ALPHABET,
     create_report,
     generate_report_reference,
     get_report_for_tracking,
     normalize_kenyan_phone,
+    reconcile_water_point_status,
     transition_report,
 )
 
@@ -969,3 +971,290 @@ class ReportTransitionServiceTests(TestCase):
         self.assertEqual(report.status, Report.Status.REPORTED)
         self.assertEqual(report.rejection_reason, "")
         self.assertEqual(ReportUpdate.objects.filter(report=report).count(), 0)
+
+    def test_faulty_report_statuses_match_fr_08(self):
+        self.assertEqual(
+            FAULTY_REPORT_STATUSES,
+            {
+                Report.Status.VERIFIED,
+                Report.Status.ASSIGNED,
+                Report.Status.IN_PROGRESS,
+                Report.Status.RESOLVED,
+            },
+        )
+
+    def test_reconcile_marks_water_point_faulty_for_each_qualifying_status(self):
+        for index, status in enumerate(FAULTY_REPORT_STATUSES):
+            with self.subTest(status=status):
+                water_point = WaterPoint.objects.create(
+                    name=f"Qualifying Point {index}",
+                    ward=self.ward,
+                    latitude=Decimal("-3.604800"),
+                    longitude=Decimal("39.846200"),
+                    is_active=True,
+                )
+                self.make_report(status=status, water_point=water_point)
+
+                reconcile_water_point_status(water_point)
+
+                water_point.refresh_from_db()
+                self.assertEqual(water_point.status, WaterPoint.Status.FAULTY)
+
+    def test_reconcile_treats_reported_rejected_and_closed_as_not_faulty(self):
+        for index, status in enumerate(
+            (
+                Report.Status.REPORTED,
+                Report.Status.REJECTED,
+                Report.Status.CLOSED,
+            )
+        ):
+            with self.subTest(status=status):
+                water_point = WaterPoint.objects.create(
+                    name=f"Inactive Point {index}",
+                    ward=self.ward,
+                    latitude=Decimal("-3.604800"),
+                    longitude=Decimal("39.846200"),
+                    status=WaterPoint.Status.FAULTY,
+                    is_active=True,
+                )
+                self.make_report(status=status, water_point=water_point)
+
+                reconcile_water_point_status(water_point)
+
+                water_point.refresh_from_db()
+                self.assertEqual(water_point.status, WaterPoint.Status.WORKING)
+
+    def test_reconcile_considers_all_linked_reports_not_only_latest(self):
+        self.water_point.refresh_from_db()
+        self.make_report(status=Report.Status.VERIFIED)
+        self.make_report(status=Report.Status.REPORTED)
+
+        reconcile_water_point_status(self.water_point)
+
+        self.water_point.refresh_from_db()
+        self.assertEqual(self.water_point.status, WaterPoint.Status.FAULTY)
+
+    def test_reconcile_saves_only_when_status_changes(self):
+        self.water_point.refresh_from_db()
+        self.make_report(status=Report.Status.REPORTED)
+
+        with patch.object(self.water_point, "save") as save_mock:
+            reconcile_water_point_status(self.water_point)
+            save_mock.assert_not_called()
+
+        self.make_report(status=Report.Status.VERIFIED)
+        with patch.object(self.water_point, "save") as save_mock:
+            reconcile_water_point_status(self.water_point)
+            save_mock.assert_called_once_with(
+                update_fields=["status", "updated_at"]
+            )
+
+        self.assertEqual(self.water_point.status, WaterPoint.Status.FAULTY)
+
+    def test_reconcile_rejects_unsaved_water_point(self):
+        water_point = WaterPoint(
+            name="Unsaved Point",
+            ward=self.ward,
+            latitude=Decimal("-3.604800"),
+            longitude=Decimal("39.846200"),
+        )
+
+        with self.assertRaises(ValidationError):
+            reconcile_water_point_status(water_point)
+
+    def test_verifying_report_marks_water_point_faulty(self):
+        self.water_point.refresh_from_db()
+        self.assertEqual(self.water_point.status, WaterPoint.Status.WORKING)
+        report = create_report(
+            water_point=self.water_point,
+            category=Report.Category.NO_WATER,
+            description="No water since morning.",
+            reporter_phone="0712345678",
+        )
+
+        transition_report(report, Report.Status.VERIFIED, actor=self.admin)
+
+        self.water_point.refresh_from_db()
+        self.assertEqual(self.water_point.status, WaterPoint.Status.FAULTY)
+
+    def test_full_lifecycle_reconciles_water_point_status(self):
+        self.water_point.refresh_from_db()
+        report = create_report(
+            water_point=self.water_point,
+            category=Report.Category.NO_WATER,
+            description="No water since morning.",
+            reporter_phone="0712345678",
+        )
+
+        transition_report(report, Report.Status.VERIFIED, actor=self.admin)
+        self.water_point.refresh_from_db()
+        self.assertEqual(self.water_point.status, WaterPoint.Status.FAULTY)
+
+        transition_report(report, Report.Status.ASSIGNED, actor=self.admin)
+        self.water_point.refresh_from_db()
+        self.assertEqual(self.water_point.status, WaterPoint.Status.FAULTY)
+
+        self.assign(report, technician=self.technician)
+        transition_report(
+            report,
+            Report.Status.IN_PROGRESS,
+            actor=self.technician,
+        )
+        self.water_point.refresh_from_db()
+        self.assertEqual(self.water_point.status, WaterPoint.Status.FAULTY)
+
+        transition_report(
+            report,
+            Report.Status.RESOLVED,
+            actor=self.technician,
+            note="Replaced the pump seal.",
+        )
+        self.water_point.refresh_from_db()
+        self.assertEqual(self.water_point.status, WaterPoint.Status.FAULTY)
+
+        transition_report(report, Report.Status.CLOSED, actor=self.admin)
+        self.water_point.refresh_from_db()
+        self.assertEqual(self.water_point.status, WaterPoint.Status.WORKING)
+
+    def test_rejecting_reported_report_does_not_mark_water_point_faulty(self):
+        self.water_point.refresh_from_db()
+        report = create_report(
+            water_point=self.water_point,
+            category=Report.Category.NO_WATER,
+            description="No water since morning.",
+            reporter_phone="0712345678",
+        )
+
+        transition_report(
+            report,
+            Report.Status.REJECTED,
+            actor=self.admin,
+            rejection_reason="Duplicate report",
+        )
+
+        report.refresh_from_db()
+        self.water_point.refresh_from_db()
+        self.assertEqual(report.status, Report.Status.REJECTED)
+        self.assertEqual(self.water_point.status, WaterPoint.Status.WORKING)
+
+    def test_rejecting_report_does_not_clear_existing_fault(self):
+        self.water_point.refresh_from_db()
+        qualifying_report = create_report(
+            water_point=self.water_point,
+            category=Report.Category.BROKEN_PUMP,
+            description="Pump is broken.",
+            reporter_phone="0712345678",
+        )
+        transition_report(
+            qualifying_report,
+            Report.Status.VERIFIED,
+            actor=self.admin,
+        )
+        report = create_report(
+            water_point=self.water_point,
+            category=Report.Category.NO_WATER,
+            description="Duplicate report.",
+            reporter_phone="0712345678",
+        )
+
+        transition_report(
+            report,
+            Report.Status.REJECTED,
+            actor=self.admin,
+            rejection_reason="Duplicate report",
+        )
+
+        self.water_point.refresh_from_db()
+        self.assertEqual(self.water_point.status, WaterPoint.Status.FAULTY)
+
+    def test_closing_one_qualifying_report_keeps_water_point_faulty(self):
+        self.water_point.refresh_from_db()
+        report_one = create_report(
+            water_point=self.water_point,
+            category=Report.Category.NO_WATER,
+            description="No water since morning.",
+            reporter_phone="0712345678",
+        )
+        report_two = create_report(
+            water_point=self.water_point,
+            category=Report.Category.BROKEN_PUMP,
+            description="Pump is broken.",
+            reporter_phone="0712345678",
+        )
+
+        transition_report(report_one, Report.Status.VERIFIED, actor=self.admin)
+        transition_report(report_one, Report.Status.ASSIGNED, actor=self.admin)
+        self.assign(report_one, technician=self.technician)
+        transition_report(
+            report_one,
+            Report.Status.IN_PROGRESS,
+            actor=self.technician,
+        )
+        transition_report(
+            report_one,
+            Report.Status.RESOLVED,
+            actor=self.technician,
+            note="Replaced the pump seal.",
+        )
+        transition_report(report_two, Report.Status.VERIFIED, actor=self.admin)
+
+        self.water_point.refresh_from_db()
+        self.assertEqual(self.water_point.status, WaterPoint.Status.FAULTY)
+
+        transition_report(report_one, Report.Status.CLOSED, actor=self.admin)
+
+        self.water_point.refresh_from_db()
+        self.assertEqual(report_one.status, Report.Status.CLOSED)
+        self.assertEqual(report_two.status, Report.Status.VERIFIED)
+        self.assertEqual(self.water_point.status, WaterPoint.Status.FAULTY)
+
+        transition_report(report_two, Report.Status.ASSIGNED, actor=self.admin)
+        self.assign(report_two, technician=self.technician)
+        transition_report(
+            report_two,
+            Report.Status.IN_PROGRESS,
+            actor=self.technician,
+        )
+        transition_report(
+            report_two,
+            Report.Status.RESOLVED,
+            actor=self.technician,
+            note="Replaced the pump seal.",
+        )
+        transition_report(report_two, Report.Status.CLOSED, actor=self.admin)
+
+        self.water_point.refresh_from_db()
+        self.assertEqual(self.water_point.status, WaterPoint.Status.WORKING)
+
+    def test_reconciliation_failure_rolls_back_transition_and_history(self):
+        self.water_point.refresh_from_db()
+        report = create_report(
+            water_point=self.water_point,
+            category=Report.Category.NO_WATER,
+            description="No water since morning.",
+            reporter_phone="0712345678",
+        )
+        initial_update_count = ReportUpdate.objects.filter(
+            report=report
+        ).count()
+
+        with patch(
+            "apps.reports.services.reconcile_water_point_status",
+            side_effect=RuntimeError("reconciliation failed"),
+        ):
+            with self.assertRaises(RuntimeError):
+                transition_report(
+                    report,
+                    Report.Status.VERIFIED,
+                    actor=self.admin,
+                    note="Verified on site.",
+                )
+
+        report.refresh_from_db()
+        self.water_point.refresh_from_db()
+        self.assertEqual(report.status, Report.Status.REPORTED)
+        self.assertEqual(self.water_point.status, WaterPoint.Status.WORKING)
+        self.assertEqual(
+            ReportUpdate.objects.filter(report=report).count(),
+            initial_update_count,
+        )
