@@ -283,6 +283,8 @@ Residents can submit a fault report without logging in via `POST /api/reports/` 
 
 The public report form is available at `/reports/new/`. It lists active water points, can prefill the water point from `?water_point=<id>`, and submits through JavaScript to the API above. Water point detail pages link directly to the prefilled form.
 
+After a successful submission the resident is redirected to `/reports/submitted/<reference>/`, which confirms receipt, displays the reference to keep and gives next-step guidance without exposing reporter or staff-only data.
+
 ## 10. Environment configuration
 
 The `.env.example` file should document every required variable. Expected configuration includes:

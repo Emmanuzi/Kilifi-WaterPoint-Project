@@ -585,6 +585,85 @@ h2 {
     color: var(--color-muted);
 }
 
+.report-confirmation {
+    max-width: 40rem;
+}
+
+.confirmation-card {
+    padding: 1.25rem 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+}
+
+.confirmation-eyebrow {
+    margin: 0 0 0.35rem;
+    color: var(--color-primary);
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.confirmation-card h1 {
+    margin: 0 0 0.5rem;
+}
+
+.confirmation-card h2 {
+    margin: 1.4rem 0 0.4rem;
+    font-size: 1.05rem;
+}
+
+.confirmation-card p {
+    margin: 0 0 0.75rem;
+}
+
+.reference-panel {
+    margin: 1.25rem 0;
+    padding: 1rem;
+    border: 1px solid #9fc9b9;
+    border-radius: var(--radius);
+    background: #e5f2ed;
+    text-align: center;
+}
+
+.reference-panel__label {
+    margin: 0 0 0.35rem;
+    color: var(--color-primary-dark);
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.reference-panel__value {
+    margin: 0;
+    color: var(--color-primary-dark);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: clamp(1.35rem, 7vw, 2rem);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+    user-select: all;
+}
+
+.confirmation-steps {
+    display: grid;
+    gap: 0.35rem;
+    margin: 0 0 1rem;
+    padding-left: 1.25rem;
+    color: var(--color-muted);
+}
+
+.report-confirmation .report-form__actions {
+    margin-top: 1.25rem;
+}
+
+.report-confirmation .report-note {
+    margin-top: 1rem;
+}
+
 @media (min-width: 640px) {
     .site-header {
         padding: 0.9rem 1.5rem;
@@ -601,5 +680,9 @@ h2 {
     .report-form,
     .report-empty {
         padding: 1.5rem;
+    }
+
+    .confirmation-card {
+        padding: 1.75rem;
     }
 }

@@ -1,8 +1,10 @@
+from django.http import Http404
 from django.shortcuts import render
 
 from apps.waterpoints.models import WaterPoint
 
 from .models import Report
+from .services import REPORT_REFERENCE_RE
 
 
 def report_create(request):
@@ -28,4 +30,16 @@ def report_create(request):
             "selected_water_point_id": selected_water_point_id,
             "categories": Report.Category.choices,
         },
+    )
+
+
+def report_confirmation(request, reference):
+    """Show a public confirmation page for a well-formed report reference."""
+    if REPORT_REFERENCE_RE.fullmatch(reference) is None:
+        raise Http404("Report not found.")
+
+    return render(
+        request,
+        "reports/report_confirmation.html",
+        {"reference": reference},
     )
