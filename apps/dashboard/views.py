@@ -6,10 +6,21 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from apps.accounts.permissions import administrator_required, technician_required
+from apps.notifications.models import Advisory
+from apps.notifications.services import (
+    create_advisory,
+    set_advisory_active,
+    update_advisory,
+)
 from apps.reports.models import Assignment, Report
 from apps.reports.services import assign_report, transition_report
 
-from .forms import AssignTechnicianForm, RejectReportForm, RepairNoteForm
+from .forms import (
+    AdvisoryForm,
+    AssignTechnicianForm,
+    RejectReportForm,
+    RepairNoteForm,
+)
 
 REPORTS_PER_PAGE = 20
 JOBS_PER_PAGE = 20
@@ -201,6 +212,127 @@ def report_close(request, reference):
 
     messages.success(request, f"Report {report.reference} closed.")
     return redirect("admin-report-detail", reference=report.reference)
+
+
+@administrator_required
+def advisory_list(request):
+    """Render all active and inactive advisories for administrators."""
+    advisories = Advisory.objects.select_related(
+        "ward",
+        "created_by",
+    ).order_by("-created_at", "-id")
+    return render(
+        request,
+        "dashboard/advisory_list.html",
+        {"advisories": advisories},
+    )
+
+
+@administrator_required
+def advisory_create(request):
+    """Create and publish a ward shortage advisory."""
+    form = AdvisoryForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            advisory = create_advisory(
+                ward=form.cleaned_data["ward"],
+                message=form.cleaned_data["message"],
+                created_by=request.user,
+            )
+        except ValidationError as exc:
+            messages.error(request, _validation_error_message(exc))
+        else:
+            messages.success(
+                request,
+                f"Advisory for {advisory.ward.name} published.",
+            )
+            return redirect("admin-advisory-list")
+
+    return render(
+        request,
+        "dashboard/advisory_form.html",
+        {"form": form, "advisory": None},
+    )
+
+
+@administrator_required
+def advisory_edit(request, pk):
+    """Edit an existing advisory without changing its creator."""
+    advisory = get_object_or_404(
+        Advisory.objects.select_related("ward", "created_by"),
+        pk=pk,
+    )
+    form = AdvisoryForm(request.POST or None, instance=advisory)
+    if request.method == "POST" and form.is_valid():
+        try:
+            advisory = update_advisory(
+                advisory,
+                ward=form.cleaned_data["ward"],
+                message=form.cleaned_data["message"],
+                actor=request.user,
+            )
+        except ValidationError as exc:
+            messages.error(request, _validation_error_message(exc))
+        else:
+            messages.success(
+                request,
+                f"Advisory for {advisory.ward.name} updated.",
+            )
+            return redirect("admin-advisory-list")
+
+    return render(
+        request,
+        "dashboard/advisory_form.html",
+        {"form": form, "advisory": advisory},
+    )
+
+
+@administrator_required
+@require_POST
+def advisory_deactivate(request, pk):
+    """Deactivate an advisory while retaining the record."""
+    advisory = get_object_or_404(
+        Advisory.objects.select_related("ward"),
+        pk=pk,
+    )
+    try:
+        set_advisory_active(
+            advisory,
+            is_active=False,
+            actor=request.user,
+        )
+    except ValidationError as exc:
+        messages.error(request, _validation_error_message(exc))
+    else:
+        messages.success(
+            request,
+            f"Advisory for {advisory.ward.name} deactivated.",
+        )
+    return redirect("admin-advisory-list")
+
+
+@administrator_required
+@require_POST
+def advisory_reactivate(request, pk):
+    """Reactivate an advisory so it can appear in public notices."""
+    advisory = get_object_or_404(
+        Advisory.objects.select_related("ward"),
+        pk=pk,
+    )
+    try:
+        set_advisory_active(
+            advisory,
+            is_active=True,
+            actor=request.user,
+        )
+    except ValidationError as exc:
+        messages.error(request, _validation_error_message(exc))
+    else:
+        messages.success(
+            request,
+            f"Advisory for {advisory.ward.name} reactivated.",
+        )
+    return redirect("admin-advisory-list")
 
 
 def _get_current_job(reference, technician):

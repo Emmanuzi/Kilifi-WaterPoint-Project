@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Shortage advisories | Kilifi WaterPoint{% endblock %}
+
+{% block content %}
+<section class="dashboard-page" aria-labelledby="advisory-list-heading">
+    <a class="back-link" href="{% url 'admin-report-queue' %}">&larr; Back to reports queue</a>
+
+    <div class="dashboard-page__header">
+        <div>
+            <h1 id="advisory-list-heading">Shortage advisories</h1>
+            <p class="dashboard-page__intro">
+                Publish and manage public water-service notices for Kibarani Ward.
+            </p>
+        </div>
+        <p class="dashboard-page__actions">
+            <a class="button" href="{% url 'admin-advisory-create' %}">New advisory</a>
+        </p>
+    </div>
+
+    {% if advisories %}
+    <ul class="advisory-list">
+        {% for advisory in advisories %}
+        <li class="advisory-item">
+            <div class="advisory-item__header">
+                <span class="advisory-status-badge advisory-status-badge--{% if advisory.is_active %}active{% else %}inactive{% endif %}">
+                    {% if advisory.is_active %}Active{% else %}Inactive{% endif %}
+                </span>
+                <a class="button button--secondary" href="{% url 'admin-advisory-edit' advisory.pk %}">Edit</a>
+            </div>
+            <p class="advisory-item__message">{{ advisory.message|linebreaksbr }}</p>
+            <dl class="advisory-item__details">
+                <div>
+                    <dt>Ward</dt>
+                    <dd>{{ advisory.ward.name }}</dd>
+                </div>
+                <div>
+                    <dt>Published by</dt>
+                    <dd>{{ advisory.created_by.get_full_name|default:advisory.created_by.username }}</dd>
+                </div>
+                <div>
+                    <dt>Created</dt>
+                    <dd>
+                        <time datetime="{{ advisory.created_at|date:'c' }}">{{ advisory.created_at|date:"j M Y, H:i" }}</time>
+                    </dd>
+                </div>
+            </dl>
+            <form
+                class="advisory-item__action"
+                method="post"
+                action="{% if advisory.is_active %}{% url 'admin-advisory-deactivate' advisory.pk %}{% else %}{% url 'admin-advisory-reactivate' advisory.pk %}{% endif %}"
+            >
+                {% csrf_token %}
+                {% if advisory.is_active %}
+                <button class="button button--danger" type="submit">Deactivate advisory</button>
+                {% else %}
+                <button class="button" type="submit">Reactivate advisory</button>
+                {% endif %}
+            </form>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="queue-empty">No advisories have been published yet.</p>
+    {% endif %}
+</section>
+{% endblock %}

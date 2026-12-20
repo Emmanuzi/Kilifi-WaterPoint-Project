@@ -307,6 +307,10 @@ Administrators can assign or reassign an active technician on `verified` and `as
 
 Administrators can close a `resolved` report from the detail page via `POST /dashboard/reports/<reference>/close/` (URL name `admin-report-close`). The action is administrator-only and POST-only, records `resolved -> closed` history through the workflow service and reconciles the water point to `working` when no qualifying reports remain. Invalid transitions re-render the detail page with a clear error and leave the report unchanged.
 
+Administrators can manage Kibarani Ward shortage advisories at `/dashboard/advisories/` (URL name `admin-advisory-list`), linked from the report queue. The list is administrator-only, shows active and inactive advisories newest first with ward, creator, created time and status, and links to create or edit notices. New advisories are created at `/dashboard/advisories/new/` (URL name `admin-advisory-create`) from a ward and message, are active by default and record the signed-in administrator as creator. Existing advisories can be edited at `/dashboard/advisories/<id>/edit/` (URL name `admin-advisory-edit`), preserving the original creator and creation time. Blank messages are rejected and messages are trimmed. Advisory management works without SMS; advisories do not affect report status or water point operational status.
+
+Administrators can deactivate an active advisory via `POST /dashboard/advisories/<id>/deactivate/` (URL name `admin-advisory-deactivate`) and reactivate an inactive advisory via `POST /dashboard/advisories/<id>/reactivate/` (URL name `admin-advisory-reactivate`). Both actions are administrator-only and POST-only, change only `is_active`, preserve the advisory record and redirect to the management list with a message. Technicians receive `403` and anonymous visitors redirect to login; GET requests to the action routes return `405`.
+
 ## 10. Environment configuration
 
 The `.env.example` file should document every required variable. Expected configuration includes:

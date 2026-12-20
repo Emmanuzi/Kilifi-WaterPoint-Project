@@ -618,6 +618,96 @@ h2 {
     color: var(--color-muted);
 }
 
+.dashboard-page__actions {
+    margin: 0.75rem 0 0;
+}
+
+.advisory-list {
+    display: grid;
+    gap: 0.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.advisory-item {
+    padding: 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+}
+
+.advisory-item__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+}
+
+.advisory-status-badge {
+    display: inline-block;
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    color: #ffffff;
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.advisory-status-badge--active {
+    background: var(--color-working);
+}
+
+.advisory-status-badge--inactive {
+    background: var(--color-unknown);
+}
+
+.advisory-item__message {
+    margin: 0 0 0.75rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.advisory-item__details {
+    display: grid;
+    gap: 0.5rem 0.9rem;
+    margin: 0 0 0.75rem;
+}
+
+.advisory-item__details div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+}
+
+.advisory-item__details dt {
+    color: var(--color-muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.advisory-item__details dd {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.advisory-item__action {
+    margin: 0;
+}
+
+.advisory-form {
+    display: grid;
+    gap: 1.1rem;
+    padding: 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+}
+
 .queue-filters {
     display: flex;
     flex-wrap: wrap;
@@ -1422,6 +1512,14 @@ a.job-item__reference:focus-visible {
     .queue-item__details,
     .job-item__details {
         grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .advisory-item__details {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .advisory-form {
+        padding: 1.5rem;
     }
 
     .job-detail__facts {

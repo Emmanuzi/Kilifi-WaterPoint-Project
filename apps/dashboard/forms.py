@@ -3,11 +3,17 @@ from django.contrib.auth import get_user_model
 from django.db.models import F, Value
 from django.db.models.functions import Coalesce, Concat, Lower, NullIf, Trim
 
+from apps.notifications.models import Advisory
+from apps.notifications.services import (
+    ADVISORY_MESSAGE_ERROR,
+    ADVISORY_WARD_ERROR,
+)
 from apps.reports.services import (
     ASSIGNMENT_TECHNICIAN_ERROR,
     REJECTION_REASON_ERROR,
     REPAIR_NOTE_ERROR,
 )
+from apps.waterpoints.models import Ward
 
 
 class RejectReportForm(forms.Form):
@@ -71,3 +77,45 @@ class AssignTechnicianForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["technician"].queryset = active_technician_queryset()
+
+
+class AdvisoryForm(forms.ModelForm):
+    """Create or edit a ward shortage advisory."""
+
+    class Meta:
+        model = Advisory
+        fields = ("ward", "message")
+        labels = {
+            "ward": "Ward",
+            "message": "Advisory message",
+        }
+        help_texts = {
+            "ward": "Choose the ward this public notice applies to.",
+            "message": (
+                "Describe the shortage or service notice. You may name "
+                "Misufini when the notice applies only to that locality."
+            ),
+        }
+        widgets = {
+            "message": forms.Textarea(attrs={"rows": 5}),
+        }
+        error_messages = {
+            "ward": {
+                "required": ADVISORY_WARD_ERROR,
+                "invalid_choice": ADVISORY_WARD_ERROR,
+            },
+            "message": {
+                "required": ADVISORY_MESSAGE_ERROR,
+            },
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["ward"].queryset = Ward.objects.order_by("name")
+        self.fields["ward"].empty_label = "Select a ward"
+
+    def clean_message(self):
+        message = self.cleaned_data["message"].strip()
+        if not message:
+            raise forms.ValidationError(ADVISORY_MESSAGE_ERROR)
+        return message
