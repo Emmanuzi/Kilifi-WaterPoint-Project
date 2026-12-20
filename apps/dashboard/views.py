@@ -9,7 +9,7 @@ from apps.accounts.permissions import administrator_required, technician_require
 from apps.reports.models import Assignment, Report
 from apps.reports.services import assign_report, transition_report
 
-from .forms import AssignTechnicianForm, RejectReportForm
+from .forms import AssignTechnicianForm, RejectReportForm, RepairNoteForm
 
 REPORTS_PER_PAGE = 20
 JOBS_PER_PAGE = 20
@@ -228,11 +228,19 @@ def _get_current_job(reference, technician):
     )
 
 
-def _render_job_detail(request, report):
+def _render_job_detail(request, report, *, resolve_form=None):
+    if (
+        report.status == Report.Status.IN_PROGRESS
+        and resolve_form is None
+    ):
+        resolve_form = RepairNoteForm()
     return render(
         request,
         "dashboard/job_detail.html",
-        {"report": report},
+        {
+            "report": report,
+            "resolve_form": resolve_form,
+        },
     )
 
 
@@ -262,6 +270,31 @@ def job_start(request, reference):
 
     messages.success(request, f"Job {report.reference} started.")
     return redirect("technician-job-detail", reference=report.reference)
+
+
+@technician_required
+@require_POST
+def job_resolve(request, reference):
+    """Resolve an in-progress job with a required repair note."""
+    report = _get_current_job(reference, request.user)
+    form = RepairNoteForm(request.POST)
+    if form.is_valid():
+        try:
+            transition_report(
+                report,
+                Report.Status.RESOLVED,
+                actor=request.user,
+                note=form.cleaned_data["note"],
+            )
+        except ValidationError as exc:
+            messages.error(request, _validation_error_message(exc))
+        else:
+            messages.success(request, f"Job {report.reference} resolved.")
+            return redirect("technician-jobs")
+    elif report.status != Report.Status.IN_PROGRESS:
+        messages.error(request, _form_error_message(form))
+
+    return _render_job_detail(request, report, resolve_form=form)
 
 
 @technician_required

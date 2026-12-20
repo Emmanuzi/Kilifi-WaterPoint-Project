@@ -6,6 +6,7 @@ from django.db.models.functions import Coalesce, Concat, Lower, NullIf, Trim
 from apps.reports.services import (
     ASSIGNMENT_TECHNICIAN_ERROR,
     REJECTION_REASON_ERROR,
+    REPAIR_NOTE_ERROR,
 )
 
 
@@ -16,6 +17,16 @@ class RejectReportForm(forms.Form):
         label="Reason for rejection",
         widget=forms.Textarea(attrs={"rows": 3}),
         error_messages={"required": REJECTION_REASON_ERROR},
+    )
+
+
+class RepairNoteForm(forms.Form):
+    """Collect the required repair note when resolving a job."""
+
+    note = forms.CharField(
+        label="Repair note",
+        widget=forms.Textarea(attrs={"rows": 4}),
+        error_messages={"required": REPAIR_NOTE_ERROR},
     )
 
 
