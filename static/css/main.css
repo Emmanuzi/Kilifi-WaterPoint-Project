@@ -58,9 +58,43 @@ button:focus-visible {
     text-decoration: none;
 }
 
+.site-header__menu {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+}
+
 .site-nav {
     display: flex;
-    gap: 1rem;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+}
+
+.site-account {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+}
+
+.site-account__name {
+    color: #ffffff;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.site-account__logout {
+    margin: 0;
+}
+
+.site-account__logout-button {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
 }
 
 .site-nav__link {
@@ -479,6 +513,46 @@ h2 {
     max-width: 40rem;
 }
 
+.login-page {
+    max-width: 28rem;
+}
+
+.login-page__header {
+    margin-bottom: 1rem;
+}
+
+.login-page__header h1 {
+    margin: 0 0 0.35rem;
+}
+
+.login-page__intro {
+    margin: 0;
+    color: var(--color-muted);
+}
+
+.login-form {
+    display: grid;
+    gap: 1.1rem;
+    padding: 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+}
+
+.login-form__error {
+    margin: 0;
+    padding: 0.65rem 0.75rem;
+    border: 1px solid #e0b4af;
+    border-radius: var(--radius);
+    background: #fdf1f0;
+}
+
+.login-form__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
 .report-page__header {
     margin-bottom: 1rem;
 }
@@ -829,7 +903,8 @@ h2 {
     }
 
     .report-form,
-    .report-empty {
+    .report-empty,
+    .login-form {
         padding: 1.5rem;
     }
 

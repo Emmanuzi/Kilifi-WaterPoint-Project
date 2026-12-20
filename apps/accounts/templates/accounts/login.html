@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}Staff login | Kilifi WaterPoint{% endblock %}
+
+{% block content %}
+<section class="login-page" aria-labelledby="login-heading">
+    <a class="back-link" href="{% url 'home' %}">&larr; Back to home</a>
+
+    <div class="login-page__header">
+        <h1 id="login-heading">Staff login</h1>
+        <p class="login-page__intro">
+            Sign in to manage water points, reports and advisories.
+        </p>
+    </div>
+
+    <form class="login-form" method="post" action="{% url 'login' %}">
+        {% csrf_token %}
+        {% if next %}
+        <input type="hidden" name="next" value="{{ next }}">
+        {% endif %}
+
+        {% if form.errors %}
+        <p class="form-error login-form__error" role="alert">
+            Invalid username or password. Please try again.
+        </p>
+        {% endif %}
+
+        <div class="form-field">
+            <label for="{{ form.username.id_for_label }}">Username</label>
+            <input
+                id="{{ form.username.id_for_label }}"
+                name="{{ form.username.html_name }}"
+                type="text"
+                value="{{ form.username.value|default:'' }}"
+                autocomplete="username"
+                autocapitalize="none"
+                spellcheck="false"
+                required
+            >
+        </div>
+
+        <div class="form-field">
+            <label for="{{ form.password.id_for_label }}">Password</label>
+            <input
+                id="{{ form.password.id_for_label }}"
+                name="{{ form.password.html_name }}"
+                type="password"
+                autocomplete="current-password"
+                required
+            >
+        </div>
+
+        <div class="login-form__actions">
+            <button class="button" type="submit">Log in</button>
+            <a class="button button--secondary" href="{% url 'home' %}">Back to home</a>
+        </div>
+    </form>
+</section>
+{% endblock %}

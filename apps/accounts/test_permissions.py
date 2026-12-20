@@ -3,7 +3,7 @@ from urllib.parse import parse_qs, urlparse
 from django.contrib.auth import get_user_model
 from django.http import HttpResponse
 from django.test import TestCase, override_settings
-from django.urls import path
+from django.urls import include, path
 from django.views import View
 
 from .permissions import (
@@ -40,6 +40,7 @@ class TechnicianClassView(TechnicianRequiredMixin, View):
 
 
 urlpatterns = [
+    path("accounts/", include("apps.accounts.urls")),
     path("test/admin-function/", admin_function_view),
     path("test/technician-function/", technician_function_view),
     path("test/admin-class/", AdminClassView.as_view()),
