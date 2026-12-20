@@ -203,13 +203,11 @@ def report_close(request, reference):
     return redirect("admin-report-detail", reference=report.reference)
 
 
-@technician_required
-def job_detail(request, reference):
-    """Render one current job for its assigned technician."""
+def _get_current_job(reference, technician):
     latest_assignment = Assignment.objects.filter(
         report=OuterRef("pk"),
     ).order_by("-assigned_at", "-id")
-    report = get_object_or_404(
+    return get_object_or_404(
         Report.objects.select_related(
             "water_point",
             "water_point__ward",
@@ -225,15 +223,45 @@ def job_detail(request, reference):
         .filter(
             reference=reference,
             status__in=CURRENT_JOB_STATUSES,
-            current_technician_id=request.user.pk,
+            current_technician_id=technician.pk,
         )
     )
 
+
+def _render_job_detail(request, report):
     return render(
         request,
         "dashboard/job_detail.html",
         {"report": report},
     )
+
+
+@technician_required
+def job_detail(request, reference):
+    """Render one current job for its assigned technician."""
+    return _render_job_detail(
+        request,
+        _get_current_job(reference, request.user),
+    )
+
+
+@technician_required
+@require_POST
+def job_start(request, reference):
+    """Move an assigned job to in progress through the workflow service."""
+    report = _get_current_job(reference, request.user)
+    try:
+        transition_report(
+            report,
+            Report.Status.IN_PROGRESS,
+            actor=request.user,
+        )
+    except ValidationError as exc:
+        messages.error(request, _validation_error_message(exc))
+        return _render_job_detail(request, report)
+
+    messages.success(request, f"Job {report.reference} started.")
+    return redirect("technician-job-detail", reference=report.reference)
 
 
 @technician_required

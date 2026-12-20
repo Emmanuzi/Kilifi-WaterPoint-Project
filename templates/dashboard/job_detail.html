@@ -27,6 +27,21 @@
         <span class="report-status-badge report-status-badge--{{ report.status }}">{{ report.get_status_display }}</span>
     </div>
 
+    {% if report.status == "assigned" %}
+    <section class="job-detail__section job-actions" aria-labelledby="job-actions-heading">
+        <h2 id="job-actions-heading">Actions</h2>
+        <form class="report-action" method="post" action="{% url 'technician-job-start' report.reference %}">
+            {% csrf_token %}
+            <p class="report-action__intro">
+                Start work when you begin the repair at this water point.
+            </p>
+            <div>
+                <button class="button" type="submit">Start work</button>
+            </div>
+        </form>
+    </section>
+    {% endif %}
+
     <section class="job-detail__section" aria-labelledby="job-summary-heading">
         <h2 id="job-summary-heading">Job details</h2>
         <dl class="job-detail__facts">
