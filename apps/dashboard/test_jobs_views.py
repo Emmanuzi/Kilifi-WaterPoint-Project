@@ -345,6 +345,22 @@ class MyJobsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.context["page_obj"]), 12)
 
+    def test_job_references_link_to_detail_page(self):
+        report = self.create_report(1)
+        self.assign(report, self.technician)
+        self.client.force_login(self.technician)
+
+        response = self.client.get(reverse("technician-jobs"))
+
+        detail_url = reverse(
+            "technician-job-detail",
+            args=[report.reference],
+        )
+        self.assertContains(
+            response,
+            f'<a class="job-item__reference" href="{detail_url}">{report.reference}</a>',
+        )
+
     def test_jobs_styles_are_present(self):
         css = (settings.BASE_DIR / "static" / "css" / "main.css").read_text()
 

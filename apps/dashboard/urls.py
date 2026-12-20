@@ -29,5 +29,10 @@ urlpatterns = [
         views.report_detail,
         name="admin-report-detail",
     ),
+    path(
+        "jobs/<str:reference>/",
+        views.job_detail,
+        name="technician-job-detail",
+    ),
     path("jobs/", views.my_jobs, name="technician-jobs"),
 ]

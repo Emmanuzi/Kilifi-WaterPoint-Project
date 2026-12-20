@@ -23,7 +23,7 @@
         {% for report in page_obj %}
         <li class="job-item">
             <div class="job-item__header">
-                <span class="job-item__reference">{{ report.reference }}</span>
+                <a class="job-item__reference" href="{% url 'technician-job-detail' report.reference %}">{{ report.reference }}</a>
                 <span class="report-status-badge report-status-badge--{{ report.status }}">{{ report.get_status_display }}</span>
             </div>
             <dl class="job-item__details">

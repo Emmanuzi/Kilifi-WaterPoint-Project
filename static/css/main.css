@@ -681,12 +681,15 @@ h2 {
     overflow-wrap: anywhere;
 }
 
-a.queue-item__reference {
+a.queue-item__reference,
+a.job-item__reference {
     text-decoration: none;
 }
 
 a.queue-item__reference:hover,
-a.queue-item__reference:focus-visible {
+a.queue-item__reference:focus-visible,
+a.job-item__reference:hover,
+a.job-item__reference:focus-visible {
     text-decoration: underline;
 }
 
@@ -728,6 +731,101 @@ a.queue-item__reference:focus-visible {
     background: var(--color-surface);
     color: var(--color-muted);
     text-align: center;
+}
+
+.job-detail__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.job-detail__section {
+    margin-top: 1rem;
+    padding: 1rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+}
+
+.job-detail__section h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1.1rem;
+}
+
+.job-detail__facts {
+    display: grid;
+    gap: 0.6rem 0.9rem;
+    margin: 0;
+}
+
+.job-detail__facts div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.1rem;
+}
+
+.job-detail__facts dt {
+    color: var(--color-muted);
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+.job-detail__facts dd {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.job-detail__description {
+    margin-top: 1rem;
+}
+
+.job-detail__description h2 {
+    margin: 0 0 0.35rem;
+    font-size: 1rem;
+}
+
+.job-detail__description p {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.job-detail__map {
+    height: 18rem;
+    max-height: none;
+}
+
+.job-detail__photo {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-bg);
+    overflow: hidden;
+}
+
+.job-detail__photo img {
+    display: block;
+    width: 100%;
+    max-height: 28rem;
+    object-fit: cover;
+}
+
+.job-map__popup {
+    min-width: 8rem;
+    line-height: 1.4;
+}
+
+.job-map__popup-name {
+    display: block;
+    font-size: 1rem;
+}
+
+.job-map__popup-status {
+    margin-top: 0.2rem;
+    font-weight: 600;
 }
 
 .pagination {
@@ -1324,6 +1422,10 @@ a.queue-item__reference:focus-visible {
     .queue-item__details,
     .job-item__details {
         grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .job-detail__facts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .report-detail__facts {
