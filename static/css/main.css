@@ -598,7 +598,8 @@ h2 {
     font-size: 0.95rem;
 }
 
-.queue-list {
+.queue-list,
+.job-list {
     display: grid;
     gap: 0.75rem;
     margin: 0 0 1rem;
@@ -606,14 +607,16 @@ h2 {
     list-style: none;
 }
 
-.queue-item {
+.queue-item,
+.job-item {
     padding: 0.9rem 1rem;
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
     background: var(--color-surface);
 }
 
-.queue-item__header {
+.queue-item__header,
+.job-item__header {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -622,26 +625,30 @@ h2 {
     margin-bottom: 0.6rem;
 }
 
-.queue-item__reference {
+.queue-item__reference,
+.job-item__reference {
     color: var(--color-primary-dark);
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-weight: 700;
     overflow-wrap: anywhere;
 }
 
-.queue-item__details {
+.queue-item__details,
+.job-item__details {
     display: grid;
     gap: 0.5rem 0.9rem;
     margin: 0;
 }
 
-.queue-item__details div {
+.queue-item__details div,
+.job-item__details div {
     display: flex;
     flex-direction: column;
     gap: 0.1rem;
 }
 
-.queue-item__details dt {
+.queue-item__details dt,
+.job-item__details dt {
     color: var(--color-muted);
     font-size: 0.8rem;
     font-weight: 600;
@@ -649,7 +656,8 @@ h2 {
     text-transform: uppercase;
 }
 
-.queue-item__details dd {
+.queue-item__details dd,
+.job-item__details dd {
     margin: 0;
     font-weight: 600;
     overflow-wrap: anywhere;
@@ -1053,7 +1061,8 @@ h2 {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .queue-item__details {
+    .queue-item__details,
+    .job-item__details {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
