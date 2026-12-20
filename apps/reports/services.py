@@ -6,7 +6,7 @@ import secrets
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 
-from .models import Report, ReportUpdate
+from .models import Assignment, Report, ReportUpdate
 
 KENYAN_MOBILE_NUMBER_RE = re.compile(r"^(?:\+254|0)([17]\d{8})$")
 KENYAN_PHONE_ERROR = (
@@ -26,6 +26,35 @@ REPORT_REFERENCE_RE = re.compile(
 TRACKING_ERROR = (
     "No matching report was found. Check the reference and phone number and try again."
 )
+
+ALLOWED_TRANSITIONS = {
+    Report.Status.REPORTED: {Report.Status.VERIFIED, Report.Status.REJECTED},
+    Report.Status.VERIFIED: {Report.Status.ASSIGNED},
+    Report.Status.ASSIGNED: {Report.Status.IN_PROGRESS},
+    Report.Status.IN_PROGRESS: {Report.Status.RESOLVED},
+    Report.Status.RESOLVED: {Report.Status.CLOSED},
+    Report.Status.CLOSED: set(),
+    Report.Status.REJECTED: set(),
+}
+ADMINISTRATOR_TRANSITIONS = {
+    (Report.Status.REPORTED, Report.Status.VERIFIED),
+    (Report.Status.REPORTED, Report.Status.REJECTED),
+    (Report.Status.VERIFIED, Report.Status.ASSIGNED),
+    (Report.Status.RESOLVED, Report.Status.CLOSED),
+}
+TECHNICIAN_TRANSITIONS = {
+    (Report.Status.ASSIGNED, Report.Status.IN_PROGRESS),
+    (Report.Status.IN_PROGRESS, Report.Status.RESOLVED),
+}
+TRANSITION_ERROR = "This status change is not allowed."
+REPORT_STATE_ERROR = "Only a saved report can change status."
+ACTOR_ERROR = (
+    "You must be a signed-in, active staff member to change a report status."
+)
+ADMINISTRATOR_ERROR = "Only an administrator can perform this action."
+TECHNICIAN_ERROR = "Only the assigned technician can perform this action."
+REJECTION_REASON_ERROR = "Enter a reason for rejecting the report."
+REPAIR_NOTE_ERROR = "Enter a repair note when resolving a report."
 
 
 def normalize_kenyan_phone(value):
@@ -120,3 +149,94 @@ def get_report_for_tracking(*, reference, reporter_phone):
         )
         .first()
     )
+
+
+def _validate_transition_actor(actor):
+    if (
+        actor is None
+        or getattr(actor, "pk", None) is None
+        or not getattr(actor, "is_authenticated", False)
+        or not getattr(actor, "is_active", False)
+        or getattr(getattr(actor, "_state", None), "adding", True)
+        or not (
+            getattr(actor, "is_administrator", False)
+            or getattr(actor, "is_technician", False)
+        )
+    ):
+        raise ValidationError(ACTOR_ERROR)
+
+
+def _require_administrator(actor):
+    if not getattr(actor, "is_administrator", False):
+        raise ValidationError(ADMINISTRATOR_ERROR)
+
+
+def _require_assigned_technician(report, actor):
+    assignment = (
+        Assignment.objects.filter(report=report)
+        .order_by("-assigned_at", "-id")
+        .first()
+    )
+    if (
+        not getattr(actor, "is_technician", False)
+        or assignment is None
+        or assignment.technician_id != actor.pk
+    ):
+        raise ValidationError(TECHNICIAN_ERROR)
+
+
+def transition_report(
+    report,
+    to_status,
+    *,
+    actor,
+    note="",
+    rejection_reason="",
+):
+    """Apply an allowed report status transition with role checks atomically."""
+    if (
+        not isinstance(report, Report)
+        or report.pk is None
+        or getattr(report._state, "adding", True)
+    ):
+        raise ValidationError(REPORT_STATE_ERROR)
+
+    if not isinstance(to_status, str) or to_status not in ALLOWED_TRANSITIONS:
+        raise ValidationError(TRANSITION_ERROR)
+
+    from_status = report.status
+    if (
+        from_status not in ALLOWED_TRANSITIONS
+        or to_status not in ALLOWED_TRANSITIONS[from_status]
+    ):
+        raise ValidationError(TRANSITION_ERROR)
+
+    _validate_transition_actor(actor)
+
+    transition = (from_status, to_status)
+    if transition in ADMINISTRATOR_TRANSITIONS:
+        _require_administrator(actor)
+    elif transition in TECHNICIAN_TRANSITIONS:
+        _require_assigned_technician(report, actor)
+    else:
+        raise ValidationError(TRANSITION_ERROR)
+
+    cleaned_rejection_reason = ""
+    if transition == (Report.Status.REPORTED, Report.Status.REJECTED):
+        if not isinstance(rejection_reason, str) or not rejection_reason.strip():
+            raise ValidationError({"rejection_reason": REJECTION_REASON_ERROR})
+        cleaned_rejection_reason = rejection_reason.strip()
+
+    if transition == (Report.Status.IN_PROGRESS, Report.Status.RESOLVED):
+        if not isinstance(note, str) or not note.strip():
+            raise ValidationError({"note": REPAIR_NOTE_ERROR})
+
+    with transaction.atomic():
+        report.status = to_status
+        update_fields = ["status", "updated_at"]
+        if cleaned_rejection_reason:
+            report.rejection_reason = cleaned_rejection_reason
+            update_fields.append("rejection_reason")
+        report.save(update_fields=update_fields)
+
+    return report

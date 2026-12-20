@@ -5,6 +5,8 @@ import tempfile
 from decimal import Decimal
 from unittest.mock import patch
 
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -13,13 +15,15 @@ from PIL import Image
 from apps.accounts.models import KENYAN_PHONE_VALIDATOR
 from apps.waterpoints.models import Ward, WaterPoint
 
-from .models import Report, ReportUpdate
+from .models import Assignment, Report, ReportUpdate
 from .services import (
+    ALLOWED_TRANSITIONS,
     REFERENCE_ALPHABET,
     create_report,
     generate_report_reference,
     get_report_for_tracking,
     normalize_kenyan_phone,
+    transition_report,
 )
 
 
@@ -394,3 +398,403 @@ class ReportTrackingServiceTests(TestCase):
 
         self.assertEqual(report, self.other_report)
 
+
+
+class ReportTransitionServiceTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.ward = Ward.objects.create(name="Kibarani")
+        cls.water_point = WaterPoint.objects.create(
+            name="Misufini Borehole",
+            ward=cls.ward,
+            latitude=Decimal("-3.604800"),
+            longitude=Decimal("39.846200"),
+            is_active=True,
+        )
+        User = get_user_model()
+        cls.admin = User.objects.create_user(
+            username="administrator",
+            password="StrongPassword123!",
+            role=User.Role.ADMINISTRATOR,
+        )
+        cls.technician = User.objects.create_user(
+            username="technician",
+            password="StrongPassword123!",
+            role=User.Role.TECHNICIAN,
+        )
+        cls.other_technician = User.objects.create_user(
+            username="other-technician",
+            password="StrongPassword123!",
+            role=User.Role.TECHNICIAN,
+        )
+        cls.inactive_admin = User.objects.create_user(
+            username="inactive-administrator",
+            password="StrongPassword123!",
+            role=User.Role.ADMINISTRATOR,
+            is_active=False,
+        )
+
+    def make_report(self, status=Report.Status.REPORTED, **overrides):
+        data = {
+            "reference": f"KWP-T{Report.objects.count():07d}",
+            "water_point": self.water_point,
+            "category": Report.Category.NO_WATER,
+            "description": "No water since morning.",
+            "reporter_phone": "+254712345678",
+            "status": status,
+        }
+        data.update(overrides)
+        return Report.objects.create(**data)
+
+    def assign(self, report, technician=None, assigned_by=None):
+        return Assignment.objects.create(
+            report=report,
+            technician=technician or self.technician,
+            assigned_by=assigned_by or self.admin,
+        )
+
+    def test_allowed_transitions_match_the_report_lifecycle(self):
+        self.assertEqual(
+            ALLOWED_TRANSITIONS,
+            {
+                Report.Status.REPORTED: {
+                    Report.Status.VERIFIED,
+                    Report.Status.REJECTED,
+                },
+                Report.Status.VERIFIED: {Report.Status.ASSIGNED},
+                Report.Status.ASSIGNED: {Report.Status.IN_PROGRESS},
+                Report.Status.IN_PROGRESS: {Report.Status.RESOLVED},
+                Report.Status.RESOLVED: {Report.Status.CLOSED},
+                Report.Status.CLOSED: set(),
+                Report.Status.REJECTED: set(),
+            },
+        )
+
+    def test_administrator_can_verify_a_reported_report(self):
+        report = self.make_report()
+
+        result = transition_report(
+            report, Report.Status.VERIFIED, actor=self.admin
+        )
+
+        self.assertEqual(result, report)
+        report.refresh_from_db()
+        self.assertEqual(report.status, Report.Status.VERIFIED)
+
+    def test_administrator_can_reject_with_a_trimmed_reason(self):
+        report = self.make_report()
+
+        transition_report(
+            report,
+            Report.Status.REJECTED,
+            actor=self.admin,
+            rejection_reason="  Duplicate report  ",
+        )
+
+        report.refresh_from_db()
+        self.assertEqual(report.status, Report.Status.REJECTED)
+        self.assertEqual(report.rejection_reason, "Duplicate report")
+
+    def test_administrator_can_assign_a_verified_report(self):
+        report = self.make_report(status=Report.Status.VERIFIED)
+
+        transition_report(report, Report.Status.ASSIGNED, actor=self.admin)
+
+        report.refresh_from_db()
+        self.assertEqual(report.status, Report.Status.ASSIGNED)
+
+    def test_assigned_technician_can_start_work(self):
+        report = self.make_report(status=Report.Status.ASSIGNED)
+        self.assign(report)
+
+        transition_report(
+            report, Report.Status.IN_PROGRESS, actor=self.technician
+        )
+
+        report.refresh_from_db()
+        self.assertEqual(report.status, Report.Status.IN_PROGRESS)
+
+    def test_assigned_technician_can_resolve_with_a_repair_note(self):
+        report = self.make_report(status=Report.Status.IN_PROGRESS)
+        self.assign(report)
+
+        transition_report(
+            report,
+            Report.Status.RESOLVED,
+            actor=self.technician,
+            note="  Replaced the pump seal.  ",
+        )
+
+        report.refresh_from_db()
+        self.assertEqual(report.status, Report.Status.RESOLVED)
+
+    def test_administrator_can_close_a_resolved_report(self):
+        report = self.make_report(status=Report.Status.RESOLVED)
+
+        transition_report(report, Report.Status.CLOSED, actor=self.admin)
+
+        report.refresh_from_db()
+        self.assertEqual(report.status, Report.Status.CLOSED)
+
+    def test_every_disallowed_transition_is_rejected(self):
+        for from_status in Report.Status.values:
+            for to_status in Report.Status.values:
+                if to_status in ALLOWED_TRANSITIONS[from_status]:
+                    continue
+                with self.subTest(
+                    from_status=from_status,
+                    to_status=to_status,
+                ):
+                    report = self.make_report(status=from_status)
+
+                    with self.assertRaises(ValidationError):
+                        transition_report(
+                            report,
+                            to_status,
+                            actor=self.admin,
+                            note="Repair note",
+                            rejection_reason="Rejection reason",
+                        )
+
+                    report.refresh_from_db()
+                    self.assertEqual(report.status, from_status)
+
+    def test_unknown_source_and_target_statuses_are_rejected(self):
+        report = self.make_report()
+        with self.assertRaises(ValidationError):
+            transition_report(report, "unknown", actor=self.admin)
+
+        invalid_report = self.make_report(status="unknown")
+        with self.assertRaises(ValidationError):
+            transition_report(
+                invalid_report,
+                Report.Status.VERIFIED,
+                actor=self.admin,
+            )
+
+        report.refresh_from_db()
+        invalid_report.refresh_from_db()
+        self.assertEqual(report.status, Report.Status.REPORTED)
+        self.assertEqual(invalid_report.status, "unknown")
+
+    def test_technician_cannot_verify_reject_assign_or_close(self):
+        cases = (
+            (Report.Status.REPORTED, Report.Status.VERIFIED, {}),
+            (
+                Report.Status.REPORTED,
+                Report.Status.REJECTED,
+                {"rejection_reason": "Duplicate report"},
+            ),
+            (Report.Status.VERIFIED, Report.Status.ASSIGNED, {}),
+            (Report.Status.RESOLVED, Report.Status.CLOSED, {}),
+        )
+
+        for from_status, to_status, kwargs in cases:
+            with self.subTest(
+                from_status=from_status,
+                to_status=to_status,
+            ):
+                report = self.make_report(status=from_status)
+
+                with self.assertRaises(ValidationError):
+                    transition_report(
+                        report,
+                        to_status,
+                        actor=self.technician,
+                        **kwargs,
+                    )
+
+                report.refresh_from_db()
+                self.assertEqual(report.status, from_status)
+                self.assertEqual(report.rejection_reason, "")
+
+    def test_administrator_cannot_start_or_resolve_work(self):
+        cases = (
+            (
+                Report.Status.ASSIGNED,
+                Report.Status.IN_PROGRESS,
+                {},
+            ),
+            (
+                Report.Status.IN_PROGRESS,
+                Report.Status.RESOLVED,
+                {"note": "Replaced the pump seal."},
+            ),
+        )
+
+        for from_status, to_status, kwargs in cases:
+            with self.subTest(
+                from_status=from_status,
+                to_status=to_status,
+            ):
+                report = self.make_report(status=from_status)
+                self.assign(report)
+
+                with self.assertRaises(ValidationError):
+                    transition_report(
+                        report,
+                        to_status,
+                        actor=self.admin,
+                        **kwargs,
+                    )
+
+                report.refresh_from_db()
+                self.assertEqual(report.status, from_status)
+
+    def test_unauthenticated_inactive_and_unsaved_actors_are_rejected(self):
+        User = get_user_model()
+        unsaved_admin = User(
+            username="unsaved-administrator",
+            role=User.Role.ADMINISTRATOR,
+        )
+        actors = (None, AnonymousUser(), self.inactive_admin, unsaved_admin)
+
+        for actor in actors:
+            with self.subTest(actor=actor):
+                report = self.make_report()
+
+                with self.assertRaises(ValidationError):
+                    transition_report(
+                        report,
+                        Report.Status.VERIFIED,
+                        actor=actor,
+                    )
+
+                report.refresh_from_db()
+                self.assertEqual(report.status, Report.Status.REPORTED)
+
+    def test_technician_cannot_act_without_an_assignment(self):
+        cases = (
+            (Report.Status.ASSIGNED, Report.Status.IN_PROGRESS, {}),
+            (
+                Report.Status.IN_PROGRESS,
+                Report.Status.RESOLVED,
+                {"note": "Replaced the pump seal."},
+            ),
+        )
+
+        for from_status, to_status, kwargs in cases:
+            with self.subTest(to_status=to_status):
+                report = self.make_report(status=from_status)
+
+                with self.assertRaises(ValidationError):
+                    transition_report(
+                        report,
+                        to_status,
+                        actor=self.technician,
+                        **kwargs,
+                    )
+
+                report.refresh_from_db()
+                self.assertEqual(report.status, from_status)
+
+    def test_another_technician_cannot_act_on_an_assigned_report(self):
+        cases = (
+            (Report.Status.ASSIGNED, Report.Status.IN_PROGRESS, {}),
+            (
+                Report.Status.IN_PROGRESS,
+                Report.Status.RESOLVED,
+                {"note": "Replaced the pump seal."},
+            ),
+        )
+
+        for from_status, to_status, kwargs in cases:
+            with self.subTest(to_status=to_status):
+                report = self.make_report(status=from_status)
+                self.assign(report, technician=self.technician)
+
+                with self.assertRaises(ValidationError):
+                    transition_report(
+                        report,
+                        to_status,
+                        actor=self.other_technician,
+                        **kwargs,
+                    )
+
+                report.refresh_from_db()
+                self.assertEqual(report.status, from_status)
+
+    def test_previous_assignee_cannot_act_after_reassignment(self):
+        report = self.make_report(status=Report.Status.ASSIGNED)
+        self.assign(report, technician=self.other_technician)
+        self.assign(report, technician=self.technician)
+
+        with self.assertRaises(ValidationError):
+            transition_report(
+                report,
+                Report.Status.IN_PROGRESS,
+                actor=self.other_technician,
+            )
+
+        report.refresh_from_db()
+        self.assertEqual(report.status, Report.Status.ASSIGNED)
+
+        report.status = Report.Status.IN_PROGRESS
+        report.save()
+        with self.assertRaises(ValidationError):
+            transition_report(
+                report,
+                Report.Status.RESOLVED,
+                actor=self.other_technician,
+                note="Replaced the pump seal.",
+            )
+
+        report.refresh_from_db()
+        self.assertEqual(report.status, Report.Status.IN_PROGRESS)
+
+    def test_rejection_requires_a_non_blank_reason(self):
+        for reason in ("", "   ", None):
+            with self.subTest(reason=reason):
+                report = self.make_report()
+
+                with self.assertRaises(ValidationError) as context:
+                    transition_report(
+                        report,
+                        Report.Status.REJECTED,
+                        actor=self.admin,
+                        rejection_reason=reason,
+                    )
+
+                self.assertIn(
+                    "rejection_reason",
+                    context.exception.message_dict,
+                )
+                report.refresh_from_db()
+                self.assertEqual(report.status, Report.Status.REPORTED)
+                self.assertEqual(report.rejection_reason, "")
+
+    def test_resolution_requires_a_non_blank_repair_note(self):
+        for note in ("", "   ", None):
+            with self.subTest(note=note):
+                report = self.make_report(status=Report.Status.IN_PROGRESS)
+                self.assign(report)
+
+                with self.assertRaises(ValidationError) as context:
+                    transition_report(
+                        report,
+                        Report.Status.RESOLVED,
+                        actor=self.technician,
+                        note=note,
+                    )
+
+                self.assertIn("note", context.exception.message_dict)
+                report.refresh_from_db()
+                self.assertEqual(report.status, Report.Status.IN_PROGRESS)
+
+    def test_unsaved_report_is_rejected(self):
+        report = Report(
+            reference="KWP-ABCDEFGH",
+            water_point=self.water_point,
+            category=Report.Category.NO_WATER,
+            description="No water since morning.",
+            reporter_phone="+254712345678",
+        )
+
+        with self.assertRaises(ValidationError):
+            transition_report(
+                report,
+                Report.Status.VERIFIED,
+                actor=self.admin,
+            )
+
+        self.assertEqual(report.status, Report.Status.REPORTED)
