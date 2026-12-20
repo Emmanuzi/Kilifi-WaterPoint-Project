@@ -287,6 +287,8 @@ After a successful submission the resident is redirected to `/reports/submitted/
 
 Residents can track a report at `/reports/track/` using the reference and the same phone number they supplied. The page calls `POST /api/reports/track/` with JSON `{"reference": "KWP-XXXXXXXX", "reporter_phone": "0712345678"}`. A matching request returns `200` with only `reference`, `status`, `category`, `water_point` (`id` and `name`), `created_at`, `updated_at` and ordered `updates` (`from_status`, `to_status`, `created_at`). Invalid or mismatched input returns one generic `400` message. Reporter phone numbers, descriptions, photos, rejection reasons, staff identities and internal notes are never returned. Tracking requests are limited to 10 per minute per client IP and return `429` when exceeded.
 
+Staff can sign in at `/accounts/login/` using their Django username and password and log out from the header. Anonymous visitors see a **Staff login** link; signed-in staff see their full name (falling back to username) and a **Logout** control. Logout accepts POST only and is protected by CSRF. Successful login returns to a safe local `next` URL when present; unsafe/external targets are ignored. Until role dashboards are added, login without `next` redirects to the public home page.
+
 ## 10. Environment configuration
 
 The `.env.example` file should document every required variable. Expected configuration includes:
@@ -319,6 +321,7 @@ At minimum, automated tests should cover:
 
 - Valid and invalid report status transitions.
 - Status history creation.
+- Staff authentication, login/logout and role access helpers.
 - Role and assignment permissions.
 - Public report submission and tracking.
 - Phone-number validation.
