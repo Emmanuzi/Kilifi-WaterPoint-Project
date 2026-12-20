@@ -20,6 +20,11 @@ urlpatterns = [
         name="admin-report-assign",
     ),
     path(
+        "reports/<str:reference>/close/",
+        views.report_close,
+        name="admin-report-close",
+    ),
+    path(
         "reports/<str:reference>/",
         views.report_detail,
         name="admin-report-detail",
