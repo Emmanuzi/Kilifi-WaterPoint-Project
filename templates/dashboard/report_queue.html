@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+
+{% block title %}Reports queue | Kilifi WaterPoint{% endblock %}
+
+{% block content %}
+<section class="dashboard-page" aria-labelledby="report-queue-heading">
+    <a class="back-link" href="{% url 'home' %}">&larr; Back to home</a>
+
+    <div class="dashboard-page__header">
+        <h1 id="report-queue-heading">Reports queue</h1>
+        <p class="dashboard-page__intro">
+            Review and filter fault reports submitted for water points in Kibarani Ward.
+        </p>
+    </div>
+
+    <form class="queue-filters" method="get" action="{% url 'admin-report-queue' %}">
+        <div class="form-field">
+            <label for="id_status">Filter by status</label>
+            <select id="id_status" name="status">
+                <option value="">All statuses</option>
+                {% for value, label in status_choices %}
+                <option value="{{ value }}"{% if value == status_filter %} selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="queue-filters__actions">
+            <button class="button" type="submit">Filter</button>
+            {% if status_filter %}
+            <a class="button button--secondary" href="{% url 'admin-report-queue' %}">Clear</a>
+            {% endif %}
+        </div>
+    </form>
+
+    {% if page_obj.object_list %}
+    <p class="queue-summary">
+        Showing {{ page_obj.start_index }}&ndash;{{ page_obj.end_index }} of {{ page_obj.paginator.count }}
+        report{{ page_obj.paginator.count|pluralize }}.
+    </p>
+
+    <ul class="queue-list">
+        {% for report in page_obj %}
+        <li class="queue-item">
+            <div class="queue-item__header">
+                <span class="queue-item__reference">{{ report.reference }}</span>
+                <span class="report-status-badge report-status-badge--{{ report.status }}">{{ report.get_status_display }}</span>
+            </div>
+            <dl class="queue-item__details">
+                <div>
+                    <dt>Water point</dt>
+                    <dd>{{ report.water_point.name }}</dd>
+                </div>
+                <div>
+                    <dt>Category</dt>
+                    <dd>{{ report.get_category_display }}</dd>
+                </div>
+                <div>
+                    <dt>Submitted</dt>
+                    <dd>
+                        <time datetime="{{ report.created_at|date:'c' }}">{{ report.created_at|date:"j M Y, H:i" }}</time>
+                    </dd>
+                </div>
+            </dl>
+        </li>
+        {% endfor %}
+    </ul>
+
+    {% if page_obj.has_other_pages %}
+    <nav class="pagination" aria-label="Reports queue pagination">
+        {% if page_obj.has_previous %}
+        <a
+            class="button button--secondary"
+            href="?page={{ page_obj.previous_page_number }}{% if status_filter %}&amp;status={{ status_filter|urlencode }}{% endif %}"
+        >
+            Previous
+        </a>
+        {% endif %}
+        <span class="pagination__status">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+        {% if page_obj.has_next %}
+        <a
+            class="button button--secondary"
+            href="?page={{ page_obj.next_page_number }}{% if status_filter %}&amp;status={{ status_filter|urlencode }}{% endif %}"
+        >
+            Next
+        </a>
+        {% endif %}
+    </nav>
+    {% endif %}
+    {% elif status_filter %}
+    <p class="queue-empty">No reports match this status.</p>
+    {% else %}
+    <p class="queue-empty">No reports have been submitted yet.</p>
+    {% endif %}
+</section>
+{% endblock %}
