@@ -1,0 +1,133 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Job {{ report.reference }} | Kilifi WaterPoint{% endblock %}
+
+{% block extra_head %}
+<link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+>
+{% endblock %}
+
+{% block content %}
+<section class="dashboard-page job-detail" aria-labelledby="job-detail-heading">
+    <a class="back-link" href="{% url 'technician-jobs' %}">&larr; Back to my jobs</a>
+
+    <div class="dashboard-page__header job-detail__header">
+        <div>
+            <h1 id="job-detail-heading">Job {{ report.reference }}</h1>
+            <p class="dashboard-page__intro">
+                Assigned
+                <time datetime="{{ report.current_assigned_at|date:'c' }}">{{ report.current_assigned_at|date:"j M Y, H:i" }}</time>
+            </p>
+        </div>
+        <span class="report-status-badge report-status-badge--{{ report.status }}">{{ report.get_status_display }}</span>
+    </div>
+
+    <section class="job-detail__section" aria-labelledby="job-summary-heading">
+        <h2 id="job-summary-heading">Job details</h2>
+        <dl class="job-detail__facts">
+            <div>
+                <dt>Reference</dt>
+                <dd>{{ report.reference }}</dd>
+            </div>
+            <div>
+                <dt>Category</dt>
+                <dd>{{ report.get_category_display }}</dd>
+            </div>
+            <div>
+                <dt>Status</dt>
+                <dd>{{ report.get_status_display }}</dd>
+            </div>
+            <div>
+                <dt>Assigned</dt>
+                <dd>
+                    <time datetime="{{ report.current_assigned_at|date:'c' }}">{{ report.current_assigned_at|date:"j M Y, H:i" }}</time>
+                </dd>
+            </div>
+        </dl>
+
+        <div class="job-detail__description">
+            <h2>Description</h2>
+            <p>{{ report.description|linebreaksbr }}</p>
+        </div>
+    </section>
+
+    <section class="job-detail__section" aria-labelledby="job-water-point-heading">
+        <h2 id="job-water-point-heading">Water point</h2>
+        <dl class="job-detail__facts">
+            <div>
+                <dt>Name</dt>
+                <dd>{{ report.water_point.name }}</dd>
+            </div>
+            <div>
+                <dt>Ward</dt>
+                <dd>{{ report.water_point.ward.name }}</dd>
+            </div>
+            <div>
+                <dt>Operational status</dt>
+                <dd>
+                    <span class="status-badge status-badge--{{ report.water_point.status }}">
+                        {{ report.water_point.get_status_display }}
+                    </span>
+                </dd>
+            </div>
+            <div>
+                <dt>Coordinates</dt>
+                <dd>{{ report.water_point.latitude }}, {{ report.water_point.longitude }}</dd>
+            </div>
+        </dl>
+        {% if not report.water_point.is_active %}
+        <p class="report-note">This water point is inactive and hidden from public pages.</p>
+        {% endif %}
+    </section>
+
+    <section class="job-detail__section" aria-labelledby="job-location-heading">
+        <h2 id="job-location-heading">Location</h2>
+        <div
+            id="job-map"
+            class="map job-detail__map"
+            role="region"
+            aria-label="Map showing location of {{ report.water_point.name }}"
+            data-latitude="{{ report.water_point.latitude }}"
+            data-longitude="{{ report.water_point.longitude }}"
+            data-label="{{ report.water_point.name }}"
+            data-status="{{ report.water_point.get_status_display }}"
+        ></div>
+        <noscript>
+            <p class="map-status map-status--error">
+                JavaScript is required to view the interactive map.
+                Coordinates: {{ report.water_point.latitude }}, {{ report.water_point.longitude }}.
+                <a href="https://www.openstreetmap.org/?mlat={{ report.water_point.latitude }}&amp;mlon={{ report.water_point.longitude }}#map=16/{{ report.water_point.latitude }}/{{ report.water_point.longitude }}">View location on OpenStreetMap</a>.
+            </p>
+        </noscript>
+    </section>
+
+    <section class="job-detail__section" aria-labelledby="job-photo-heading">
+        <h2 id="job-photo-heading">Photo</h2>
+        <div class="job-detail__photo">
+            {% if report.photo %}
+            <img
+                src="{{ report.photo.url }}"
+                alt="Photo attached to report {{ report.reference }}"
+                loading="lazy"
+            >
+            {% else %}
+            <p class="photo-placeholder">No photo was attached to this report.</p>
+            {% endif %}
+        </div>
+    </section>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+></script>
+<script src="{% static 'js/job-detail-map.js' %}"></script>
+{% endblock %}

@@ -204,6 +204,39 @@ def report_close(request, reference):
 
 
 @technician_required
+def job_detail(request, reference):
+    """Render one current job for its assigned technician."""
+    latest_assignment = Assignment.objects.filter(
+        report=OuterRef("pk"),
+    ).order_by("-assigned_at", "-id")
+    report = get_object_or_404(
+        Report.objects.select_related(
+            "water_point",
+            "water_point__ward",
+        )
+        .annotate(
+            current_technician_id=Subquery(
+                latest_assignment.values("technician_id")[:1]
+            ),
+            current_assigned_at=Subquery(
+                latest_assignment.values("assigned_at")[:1]
+            ),
+        )
+        .filter(
+            reference=reference,
+            status__in=CURRENT_JOB_STATUSES,
+            current_technician_id=request.user.pk,
+        )
+    )
+
+    return render(
+        request,
+        "dashboard/job_detail.html",
+        {"report": report},
+    )
+
+
+@technician_required
 def my_jobs(request):
     """Render the signed-in technician's current assigned and in-progress jobs."""
     latest_assignment = Assignment.objects.filter(
