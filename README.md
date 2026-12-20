@@ -291,6 +291,8 @@ Staff can sign in at `/accounts/login/` using their Django username and password
 
 Administrators can view the report queue at `/dashboard/reports/` (URL name `admin-report-queue`). The queue is administrator-only, lists reports newest first, paginates at 20 per page and supports `?status=<value>` filtering by report status; missing, blank or unknown status values show all reports. Pagination preserves the active status filter.
 
+Technicians can view their current `assigned` and `in_progress` jobs at `/dashboard/jobs/` (URL name `technician-jobs`). The list is technician-only, includes only reports whose most recent assignment belongs to the signed-in technician, orders newest assignment first and paginates at 20 per page.
+
 ## 10. Environment configuration
 
 The `.env.example` file should document every required variable. Expected configuration includes:

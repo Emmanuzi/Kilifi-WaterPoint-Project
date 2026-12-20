@@ -1,10 +1,16 @@
 from django.core.paginator import Paginator
+from django.db.models import OuterRef, Subquery
 from django.shortcuts import render
 
-from apps.accounts.permissions import administrator_required
-from apps.reports.models import Report
+from apps.accounts.permissions import administrator_required, technician_required
+from apps.reports.models import Assignment, Report
 
 REPORTS_PER_PAGE = 20
+JOBS_PER_PAGE = 20
+CURRENT_JOB_STATUSES = (
+    Report.Status.ASSIGNED,
+    Report.Status.IN_PROGRESS,
+)
 
 
 @administrator_required
@@ -35,4 +41,39 @@ def report_queue(request):
             "status_filter": status_filter,
             "status_choices": status_choices,
         },
+    )
+
+
+@technician_required
+def my_jobs(request):
+    """Render the signed-in technician's current assigned and in-progress jobs."""
+    latest_assignment = Assignment.objects.filter(
+        report=OuterRef("pk"),
+    ).order_by("-assigned_at", "-id")
+
+    jobs = (
+        Report.objects.select_related("water_point", "water_point__ward")
+        .annotate(
+            current_technician_id=Subquery(
+                latest_assignment.values("technician_id")[:1]
+            ),
+            current_assigned_at=Subquery(
+                latest_assignment.values("assigned_at")[:1]
+            ),
+        )
+        .filter(
+            status__in=CURRENT_JOB_STATUSES,
+            current_technician_id=request.user.pk,
+        )
+        .order_by("-current_assigned_at", "-id")
+    )
+
+    page_obj = Paginator(jobs, JOBS_PER_PAGE).get_page(
+        request.GET.get("page")
+    )
+
+    return render(
+        request,
+        "dashboard/my_jobs.html",
+        {"page_obj": page_obj},
     )
