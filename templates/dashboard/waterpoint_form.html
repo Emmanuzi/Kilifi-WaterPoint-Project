@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}{% if water_point %}Edit water point{% else %}New water point{% endif %} | Kilifi WaterPoint{% endblock %}
+
+{% block content %}
+<section class="dashboard-page waterpoint-form-page" aria-labelledby="waterpoint-form-heading">
+    <a class="back-link" href="{% url 'admin-waterpoint-list' %}">&larr; Back to water points</a>
+
+    <div class="dashboard-page__header">
+        <h1 id="waterpoint-form-heading">
+            {% if water_point %}Edit water point{% else %}New water point{% endif %}
+        </h1>
+        <p class="dashboard-page__intro">
+            {% if water_point %}
+            Update this water point's details, photo or visibility.
+            {% else %}
+            Add a water point in Kibarani Ward. New water points start with a working operational status.
+            {% endif %}
+        </p>
+    </div>
+
+    {% if water_point %}
+    <p class="waterpoint-form__status">
+        Operational status:
+        <span class="status-badge status-badge--{{ water_point.status }}">{{ water_point.get_status_display }}</span>
+        <span class="form-help">This is derived from linked reports and cannot be edited here.</span>
+    </p>
+    {% endif %}
+
+    <form
+        class="waterpoint-form"
+        method="post"
+        enctype="multipart/form-data"
+        action="{% if water_point %}{% url 'admin-waterpoint-edit' water_point.pk %}{% else %}{% url 'admin-waterpoint-create' %}{% endif %}"
+    >
+        {% csrf_token %}
+        {% if form.non_field_errors %}
+        <div class="form-error report-action__errors" role="alert">
+            {% for error in form.non_field_errors %}
+            <p>{{ error }}</p>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {% for field in form %}
+        <div class="form-field">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}
+            <p class="form-help">{{ field.help_text }}</p>
+            {% endif %}
+            {% for error in field.errors %}
+            <p class="form-error">{{ error }}</p>
+            {% endfor %}
+        </div>
+        {% endfor %}
+
+        <div class="report-form__actions">
+            <button class="button" type="submit">
+                {% if water_point %}Save changes{% else %}Add water point{% endif %}
+            </button>
+            <a class="button button--secondary" href="{% url 'admin-waterpoint-list' %}">Cancel</a>
+        </div>
+    </form>
+</section>
+{% endblock %}
