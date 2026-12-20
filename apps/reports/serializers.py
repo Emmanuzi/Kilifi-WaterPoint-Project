@@ -4,7 +4,7 @@ from rest_framework import serializers
 from apps.waterpoints.models import WaterPoint
 from apps.waterpoints.validators import validate_photo
 
-from .models import Report
+from .models import Report, ReportUpdate
 from .services import create_report, normalize_kenyan_phone
 
 
@@ -81,6 +81,53 @@ class ReportCreatedSerializer(serializers.ModelSerializer):
             "category",
             "water_point",
             "created_at",
+        )
+        read_only_fields = fields
+
+    def get_water_point(self, obj):
+        return {"id": obj.water_point_id, "name": obj.water_point.name}
+
+
+class ReportTrackSerializer(serializers.Serializer):
+    """Parse public tracking credentials without exposing field errors."""
+
+    reference = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=64,
+    )
+    reporter_phone = serializers.CharField(
+        required=False,
+        allow_blank=True,
+        max_length=64,
+    )
+
+
+class ReportTrackUpdateSerializer(serializers.ModelSerializer):
+    """Safe public status-history entry for a tracked report."""
+
+    class Meta:
+        model = ReportUpdate
+        fields = ("from_status", "to_status", "created_at")
+        read_only_fields = fields
+
+
+class ReportTrackedSerializer(serializers.ModelSerializer):
+    """Safe public status and history returned for a tracked report."""
+
+    water_point = serializers.SerializerMethodField()
+    updates = ReportTrackUpdateSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Report
+        fields = (
+            "reference",
+            "status",
+            "category",
+            "water_point",
+            "created_at",
+            "updated_at",
+            "updates",
         )
         read_only_fields = fields
 

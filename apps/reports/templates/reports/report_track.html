@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Track a report | Kilifi WaterPoint{% endblock %}
+
+{% block content %}
+<section class="report-page track-page" aria-labelledby="track-heading">
+    <a class="back-link" href="{% url 'map' %}">&larr; Back to map</a>
+
+    <div class="report-page__header">
+        <h1 id="track-heading">Track a report</h1>
+        <p class="report-page__intro">
+            Enter your report reference and the phone number you used when you
+            submitted the report to see its current status and update history.
+        </p>
+    </div>
+
+    <noscript>
+        <p class="report-status report-status--error" role="alert">
+            JavaScript is required to track a report.
+        </p>
+    </noscript>
+
+    <form
+        id="track-form"
+        class="report-form"
+        action="{% url 'api-report-track' %}"
+        method="post"
+        data-api-url="{% url 'api-report-track' %}"
+    >
+        <div class="form-field">
+            <label for="id_reference">Report reference</label>
+            <input
+                id="id_reference"
+                name="reference"
+                type="text"
+                value="{{ prefilled_reference }}"
+                maxlength="20"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                placeholder="KWP-XXXXXXXX"
+                required
+                aria-describedby="reference-help"
+            >
+            <p id="reference-help" class="form-help">
+                Use the reference you received when you submitted the report.
+            </p>
+        </div>
+
+        <div class="form-field">
+            <label for="id_reporter_phone">Phone number</label>
+            <input
+                id="id_reporter_phone"
+                name="reporter_phone"
+                type="tel"
+                inputmode="tel"
+                autocomplete="tel"
+                maxlength="20"
+                required
+                aria-describedby="reporter-phone-help"
+            >
+            <p id="reporter-phone-help" class="form-help">
+                Use the same phone number you provided when you submitted the
+                report, for example 0712345678 or +254712345678.
+            </p>
+        </div>
+
+        <div class="report-form__actions">
+            <button id="track-submit" class="button" type="submit">
+                Track report
+            </button>
+            <a class="button button--secondary" href="{% url 'report-create' %}">
+                Report a fault
+            </a>
+        </div>
+
+        <div class="report-form__status">
+            <p
+                id="track-form-status"
+                class="report-status"
+                role="status"
+                aria-live="polite"
+            ></p>
+            <button
+                id="track-retry"
+                class="button button--secondary"
+                type="button"
+                hidden
+            >
+                Try again
+            </button>
+        </div>
+    </form>
+
+    <section
+        id="track-result"
+        class="track-result"
+        aria-labelledby="track-result-heading"
+        hidden
+    >
+        <h2 id="track-result-heading" tabindex="-1">Report status</h2>
+
+        <div class="track-result__summary">
+            <span id="track-result-status" class="track-status-badge"></span>
+            <span id="track-result-reference" class="track-result__reference"></span>
+        </div>
+
+        <dl class="track-details">
+            <div>
+                <dt>Water point</dt>
+                <dd id="track-result-water-point"></dd>
+            </div>
+            <div>
+                <dt>Category</dt>
+                <dd id="track-result-category"></dd>
+            </div>
+            <div>
+                <dt>Submitted</dt>
+                <dd id="track-result-created"></dd>
+            </div>
+            <div>
+                <dt>Last updated</dt>
+                <dd id="track-result-updated"></dd>
+            </div>
+        </dl>
+
+        <h3>Status history</h3>
+        <ol id="track-history" class="track-history"></ol>
+    </section>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/track-report.js' %}"></script>
+{% endblock %}

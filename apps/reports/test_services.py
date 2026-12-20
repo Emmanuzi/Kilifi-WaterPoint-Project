@@ -18,6 +18,7 @@ from .services import (
     REFERENCE_ALPHABET,
     create_report,
     generate_report_reference,
+    get_report_for_tracking,
     normalize_kenyan_phone,
 )
 
@@ -290,4 +291,106 @@ class ReportCreationServiceTests(TestCase):
 
         self.water_point.refresh_from_db()
         self.assertEqual(self.water_point.status, WaterPoint.Status.WORKING)
+
+
+class ReportTrackingServiceTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.ward = Ward.objects.create(name="Kibarani")
+        cls.water_point = WaterPoint.objects.create(
+            name="Misufini Borehole",
+            ward=cls.ward,
+            latitude=Decimal("-3.604800"),
+            longitude=Decimal("39.846200"),
+            is_active=True,
+        )
+        cls.report = Report.objects.create(
+            reference="KWP-ABCDEFGH",
+            water_point=cls.water_point,
+            category=Report.Category.NO_WATER,
+            description="No water since morning.",
+            reporter_phone="+254712345678",
+        )
+        cls.other_report = Report.objects.create(
+            reference="KWP-BCDEFGHJ",
+            water_point=cls.water_point,
+            category=Report.Category.BROKEN_PUMP,
+            description="Pump is broken.",
+            reporter_phone="+254712345678",
+        )
+
+    def test_returns_matching_report_for_reference_and_phone(self):
+        report = get_report_for_tracking(
+            reference="KWP-ABCDEFGH",
+            reporter_phone="0712345678",
+        )
+
+        self.assertEqual(report, self.report)
+
+    def test_accepts_supported_phone_formats(self):
+        for phone in (
+            "0712345678",
+            "+254712345678",
+            " 0712345678 ",
+        ):
+            with self.subTest(phone=phone):
+                report = get_report_for_tracking(
+                    reference="KWP-ABCDEFGH",
+                    reporter_phone=phone,
+                )
+                self.assertEqual(report, self.report)
+
+    def test_normalizes_reference_case_and_whitespace(self):
+        report = get_report_for_tracking(
+            reference="  kwp-abcdefgh  ",
+            reporter_phone="0712345678",
+        )
+
+        self.assertEqual(report, self.report)
+
+    def test_returns_none_when_phone_does_not_match(self):
+        self.assertIsNone(
+            get_report_for_tracking(
+                reference="KWP-ABCDEFGH",
+                reporter_phone="0700000000",
+            )
+        )
+
+    def test_returns_none_when_reference_does_not_match(self):
+        self.assertIsNone(
+            get_report_for_tracking(
+                reference="KWP-ABCDEFGJ",
+                reporter_phone="0712345678",
+            )
+        )
+
+    def test_returns_none_for_malformed_or_missing_values(self):
+        cases = (
+            ("", "0712345678"),
+            ("KWP-ABCDEFG", "0712345678"),
+            ("KWP-ABCDEFGHI", "0712345678"),
+            ("KWP-ABCDEFG0", "0712345678"),
+            ("ABC-ABCDEFGH", "0712345678"),
+            ("KWP-ABCDEFGH", ""),
+            ("KWP-ABCDEFGH", "12345"),
+            ("KWP-ABCDEFGH", None),
+            (None, "0712345678"),
+        )
+
+        for reference, phone in cases:
+            with self.subTest(reference=reference, phone=phone):
+                self.assertIsNone(
+                    get_report_for_tracking(
+                        reference=reference,
+                        reporter_phone=phone,
+                    )
+                )
+
+    def test_returns_only_the_report_matching_both_credentials(self):
+        report = get_report_for_tracking(
+            reference="KWP-BCDEFGHJ",
+            reporter_phone="0712345678",
+        )
+
+        self.assertEqual(report, self.other_report)
 
